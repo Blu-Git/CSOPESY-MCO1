@@ -19,11 +19,43 @@ void printHeader() {
 int main() {
     printHeader();
 
-    // TODO: make a string variable to store what the user types
+    const char* systemClearCommand;
+    string command; //string variable to store what the user types
 
-    // TODO: make a loop that keeps going until the user types exit
-    // TODO: inside the loop, ask the user to enter a command
-    // TODO: get the whole line the user typed using getline
+    //conditional compile
+    #if defined(_WIN32) || defined(_WIN64) //check if OS is windows x86 or x64
+        cout << "operating system is recognized as Windows\n";
+        systemClearCommand = "cls"; //if yes, use system clear command "cls"
+    #elif defined(__linux__) //check if OS is linux
+        cout << "operating system is recognized as Linux\n";
+        systemClearCommand = "clear"; //if yes, use system clear command "cls"
+    #endif
+
+    bool running = true; //loop that keeps going until the user types exit
+    while(running) {
+        cout << "\n Please enter a command: "; //inside the loop, ask the user to enter a command
+
+        getline (cin, command); //get the whole line the user typed using getline
+
+        if (command == "screen") { //check if the command is screen
+            cout << "screen command recognized. Doing something.\n"; //if yes, print a relevant message
+        } 
+
+        else if (command == "clear") { //check if the command is clear
+            cout << "clear command recognized. Doing something.\n"; //if yes, print a relevant message
+            system(systemClearCommand); //then clear the screen (system("cls") for windows, system("clear") for linux)
+            printHeader(); //then print the header again
+        }
+
+        else if (command == "exit") { //check if the command is exit
+            cout << "exit command recognized. Doing something.\n";
+            running = false; //if yes, stop the loop so the program closes
+        }
+
+        else {
+            cout << "command not recognized =(. Type a valid command.\n"; //if the command is none of these, print that it is not a valid command
+        }
+    }
 
     // TODO: check if the command is initialize
     // TODO: if yes, print a relevant message
@@ -39,16 +71,6 @@ int main() {
 
     // TODO: check if the command is report-util
     // TODO: if yes, print a relevant message
-
-    // TODO: check if the command is clear
-    // TODO: if yes, print a relevant message
-    // TODO: then clear the screen (system("cls") for windows, system("clear") for linux)
-    // TODO: then print the header again
-
-    // TODO: check if the command is exit
-    // TODO: if yes, stop the loop so the program closes
-
-    // TODO: if the command is none of these, print that it is not a valid command
 
     return 0;
 }
