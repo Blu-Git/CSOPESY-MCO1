@@ -51,15 +51,15 @@ int main() {
             printHeader(); //then print the header again
         }
 
-        else if ("report-util") { //check if the command is report-util
+        else if (command == "report-util") { //check if the command is report-util
             cout << "'report-util' command recognized. Doing something.\n"; //if yes, print a relevant message
         }
 
-        else if ("scheduler-start") { //check if the command is scheduler-start
+        else if (command =="scheduler-start") { //check if the command is scheduler-start
             cout << "'scheduler-start' command recognized. Doing something.\n"; //if yes, print a relevant message
         }
     
-        else if ("scheduler-stop") { //check if the command is scheduler-stop
+        else if (command == "scheduler-stop") { //check if the command is scheduler-stop
             cout << "'scheduler-stop' command recognized. Doing something.\n"; //if yes, print a relevant message
         }
 
