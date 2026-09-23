@@ -55,6 +55,14 @@ int main() {
             cout << "report-util command recognized. Doing something.\n"; //if yes, print a relevant message
         }
 
+        else if ("scheduler-start") { //check if the command is scheduler-start
+            cout << "scheduler-start command recognized. Doing something.\n"; //if yes, print a relevant message
+        }
+    
+        else if ("scheduler-stop") { //check if the command is scheduler-stop
+            cout << "scheduler-stop command recognized. Doing something.\n"; //if yes, print a relevant message
+        }
+
         else if (command == "exit") { //check if the command is exit
             cout << "exit command recognized. Doing something.\n";
             running = false; //if yes, stop the loop so the program closes
@@ -65,11 +73,5 @@ int main() {
         }
     }
 
-    // TODO: check if the command is scheduler-start
-    // TODO: if yes, print a relevant message
-
-    // TODO: check if the command is scheduler-stop
-    // TODO: if yes, print a relevant message
-
-        return 0;
+    return 0;
 }
