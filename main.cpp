@@ -19,11 +19,19 @@ void printHeader() {
 int main() {
     printHeader();
 
-    // TODO: make a string variable to store what the user types
+    string command; //string variable to store what the user types
 
-    // TODO: make a loop that keeps going until the user types exit
-    // TODO: inside the loop, ask the user to enter a command
-    // TODO: get the whole line the user typed using getline
+    bool running = true; //loop that keeps going until the user types exit
+    while(running) {
+        cout << "\n Please enter a command: "; // inside the loop, ask the user to enter a command
+
+        getline (cin, command); //get the whole line the user typed using getline
+
+        if (command == "screen") {
+            cout << "screen command recognized. Doing something.\n";
+        }
+    }
+    
 
     // TODO: check if the command is initialize
     // TODO: if yes, print a relevant message
