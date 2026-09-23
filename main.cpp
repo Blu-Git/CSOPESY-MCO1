@@ -41,10 +41,18 @@ int main() {
             cout << "screen command recognized. Doing something.\n"; //if yes, print a relevant message
         } 
 
+        else if (command == "initialize") { // check if the command is initialize
+            cout << "initialize command recognized. Doing something.\n"; //if yes, print a relevant message
+        }
+
         else if (command == "clear") { //check if the command is clear
             cout << "clear command recognized. Doing something.\n"; //if yes, print a relevant message
             system(systemClearCommand); //then clear the screen (system("cls") for windows, system("clear") for linux)
             printHeader(); //then print the header again
+        }
+
+        else if ("report-util") { //check if the command is report-util
+            cout << "report-util command recognized. Doing something.\n"; //if yes, print a relevant message
         }
 
         else if (command == "exit") { //check if the command is exit
@@ -57,20 +65,11 @@ int main() {
         }
     }
 
-    // TODO: check if the command is initialize
-    // TODO: if yes, print a relevant message
-
-    // TODO: check if the command is screen
-    // TODO: if yes, print a relevant message
-
     // TODO: check if the command is scheduler-start
     // TODO: if yes, print a relevant message
 
     // TODO: check if the command is scheduler-stop
     // TODO: if yes, print a relevant message
 
-    // TODO: check if the command is report-util
-    // TODO: if yes, print a relevant message
-
-    return 0;
+        return 0;
 }
