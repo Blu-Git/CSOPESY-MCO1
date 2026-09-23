@@ -33,7 +33,7 @@ int main() {
 
     bool running = true; //loop that keeps going until the user types exit
     while(running) {
-        cout << "Please enter a command: "; //inside the loop, ask the user to enter a command
+        cout << "\nPlease enter a command: "; //inside the loop, ask the user to enter a command
 
         getline (cin, command); //get the whole line the user typed using getline
 
