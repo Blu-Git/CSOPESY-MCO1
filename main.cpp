@@ -38,33 +38,33 @@ int main() {
         getline (cin, command); //get the whole line the user typed using getline
 
         if (command == "screen") { //check if the command is screen
-            cout << "screen command recognized. Doing something.\n"; //if yes, print a relevant message
+            cout << "'screen' command recognized. Doing something.\n"; //if yes, print a relevant message
         } 
 
         else if (command == "initialize") { // check if the command is initialize
-            cout << "initialize command recognized. Doing something.\n"; //if yes, print a relevant message
+            cout << "'initialize' command recognized. Doing something.\n"; //if yes, print a relevant message
         }
 
         else if (command == "clear") { //check if the command is clear
-            cout << "clear command recognized. Doing something.\n"; //if yes, print a relevant message
+            cout << "'clear' command recognized. Doing something.\n"; //if yes, print a relevant message
             system(systemClearCommand); //then clear the screen (system("cls") for windows, system("clear") for linux)
             printHeader(); //then print the header again
         }
 
         else if ("report-util") { //check if the command is report-util
-            cout << "report-util command recognized. Doing something.\n"; //if yes, print a relevant message
+            cout << "'report-util' command recognized. Doing something.\n"; //if yes, print a relevant message
         }
 
         else if ("scheduler-start") { //check if the command is scheduler-start
-            cout << "scheduler-start command recognized. Doing something.\n"; //if yes, print a relevant message
+            cout << "'scheduler-start' command recognized. Doing something.\n"; //if yes, print a relevant message
         }
     
         else if ("scheduler-stop") { //check if the command is scheduler-stop
-            cout << "scheduler-stop command recognized. Doing something.\n"; //if yes, print a relevant message
+            cout << "'scheduler-stop' command recognized. Doing something.\n"; //if yes, print a relevant message
         }
 
         else if (command == "exit") { //check if the command is exit
-            cout << "exit command recognized. Doing something.\n";
+            cout << "'exit' command recognized. Doing something.\n";
             running = false; //if yes, stop the loop so the program closes
         }
 
