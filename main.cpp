@@ -45,15 +45,14 @@ int main() {
       "set_speed <integer> - set the speed for the marquee animation in "
       "millisecond",
       [&marquee, &console](const string &args) {
-        if (args.empty()) { // checks the input for the command is empty
+        if (args.empty()) {
           console.print("follow the format of set_speed <integer>");
         }
 
-        try {                     // try-catch the input to prevent crashing
-          int ms = stoi(args);    // convert the input from string to integer
-          if (ms > 0) {           // checks the integer
-            marquee.setSpeed(ms); // if positive integer greater than 0, set the
-                                  // marquee speed as integer
+        try {
+          int ms = stoi(args);
+          if (ms > 0) {
+            marquee.setSpeed(ms);
           } else {
             console.print(
                 "speed must be a positive integer that is greater than 0");
