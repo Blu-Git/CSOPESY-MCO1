@@ -1,77 +1,92 @@
-#include <iostream>
+#include "Console.h"
+#include "CommandInterpreter.h"
+#include "InputHandler.h"
+#include "Marquee.h"
+#include <chrono>
 #include <string>
+#include <thread>
 
 using namespace std;
 
-// prints the header
-void printHeader() {
-    cout << R"(
-  ____ ____   ___  ____  _____ ______   __
- / ___/ ___| / _ \|  _ \| ____/ ___\ \ / /
-| |   \___ \| | | | |_) |  _| \___ \\ V /
-| |___ ___) | |_| |  __/| |___ ___) || |
- \____|____/ \___/|_|   |_____|____/ |_|
-)" << "\n";
-    cout << "Hello, Welcome to CSOPESY commandline!\n";
-    cout << "Type 'exit' to quit, 'clear' to clear the screen\n";
-}
+// Design: one class per feature, connected only in main().
+// Other classes change the marquee only through Marquee's methods.
+// TODO: set_text - call Marquee::setText()
+// TODO: set_speed - validate input, call Marquee::setSpeed()
+// TODO: clear - call Console::clear()
+
+const int POLL_MS = 10; // how often we check the keyboard
 
 int main() {
-    printHeader();
+  Console console;
+  Marquee marquee(console);
+  InputHandler input(console);
+  CommandInterpreter interpreter(console);  //class CommandInterpreter - map of command name to handler function
+  
+  bool running = true;
+  // exit - set exit flag so main() stops the marquee and quits
+  interpreter.registerCommand( 
+    "exit", "exit - terminates the console", 
+    [&running](const string &) {running = false;});
 
-    const char* systemClearCommand;
-    string command; //string variable to store what the user types
+  // start_marquee, stop_marquee - call Marquee::start() / stop()
+  interpreter.registerCommand(
+  "start_marquee", "start_marquee - starts the marquee animation",
+  [&marquee](const string &) {marquee.start();});
+  
+  interpreter.registerCommand(
+  "stop_marquee", "stop_marquee - stops the marquee animation",
+  [&marquee](const string &) {marquee.stop();});
 
-    //conditional compile
-    #if defined(_WIN32) || defined(_WIN64) //check if OS is windows x86 or x64
-        cout << "operating system is recognized as Windows\n";
-        systemClearCommand = "cls"; //if yes, use system clear command "cls"
-    #elif defined(__linux__) //check if OS is linux
-        cout << "operating system is recognized as Linux\n";
-        systemClearCommand = "clear"; //if yes, use system clear command "cls"
-    #endif
-
-    bool running = true; //loop that keeps going until the user types exit
-    while(running) {
-        cout << "\nPlease enter a command: "; //inside the loop, ask the user to enter a command
-
-        getline (cin, command); //get the whole line the user typed using getline
-
-        if (command == "screen") { //check if the command is screen
-            cout << "'screen' command recognized. Doing something.\n"; //if yes, print a relevant message
-        } 
-
-        else if (command == "initialize") { // check if the command is initialize
-            cout << "'initialize' command recognized. Doing something.\n"; //if yes, print a relevant message
-        }
-
-        else if (command == "clear") { //check if the command is clear
-            cout << "'clear' command recognized. Doing something.\n"; //if yes, print a relevant message
-            system(systemClearCommand); //then clear the screen (system("cls") for windows, system("clear") for linux)
-            printHeader(); //then print the header again
-        }
-
-        else if (command == "report-util") { //check if the command is report-util
-            cout << "'report-util' command recognized. Doing something.\n"; //if yes, print a relevant message
-        }
-
-        else if (command =="scheduler-start") { //check if the command is scheduler-start
-            cout << "'scheduler-start' command recognized. Doing something.\n"; //if yes, print a relevant message
-        }
-    
-        else if (command == "scheduler-stop") { //check if the command is scheduler-stop
-            cout << "'scheduler-stop' command recognized. Doing something.\n"; //if yes, print a relevant message
-        }
-
-        else if (command == "exit") { //check if the command is exit
-            cout << "'exit' command recognized. Doing something.\n";
-            running = false; //if yes, stop the loop so the program closes
-        }
-
-        else {
-            cout << "command not recognized =(. Type a valid command.\n"; //if the command is none of these, print that it is not a valid command
-        }
+  interpreter.registerCommand(
+  "set_text", "set_text <text> - sets the text for the marquee animation",
+  [&marquee, &console](const string &args) {
+    if (!args.empty()) { // checks the input for the command
+      marquee.setText(args); // if not empty, set the marquee text as input
+    } 
+    else {
+      console.print("follow the format of set_text <text>");
     }
+  });
 
-    return 0;
+  interpreter.registerCommand(
+  "set_speed", "set_speed <integer> - set the speed for the marquee animation in millisecond",
+  [&marquee, &console](const string &args) {
+    if (args.empty()) { // checks the input for the command is empty
+      console.print("follow the format of set_speed <integer>");
+    } 
+
+    try { // try-catch the input to prevent crashing
+      int ms = stoi(args); // convert the input from string to integer
+      if (ms > 0) { // checks the integer
+        marquee.setSpeed(ms); // if positive integer greater than 0, set the marquee speed as integer
+      }
+      else {
+        console.print("speed must be a positive integer that is greater than 0");
+      }
+    } 
+    catch (const exception &) {
+      console.print("not a number");
+    }
+  });
+
+  interpreter.registerCommand(
+  "clear", "clear - clears the screen",
+  [&console](const string &) {console.clear();}
+  );
+
+  console.printHeader();
+  thread marqueeThread(&Marquee::run, &marquee);
+  console.showTyped(""); // draw the first prompt
+
+  string line;
+
+  while (running) {
+    if(input.poll(line))
+        interpreter.execute(line);
+        this_thread::sleep_for(chrono::milliseconds(POLL_MS));
+  }
+
+  marquee.shutdown();
+  marqueeThread.join();
+  return 0;
 }
