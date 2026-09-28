@@ -8,17 +8,7 @@ class Console {
 public:
   void printHeader() {
     std::lock_guard<std::mutex> lock(mtx);
-    std::cout << R"(
-  ____ ____   ___  ____  _____ ______   __
- / ___/ ___| / _ \|  _ \| ____/ ___\ \ / /
-| |   \___ \| | | | |_) |  _| \___ \\ V /
-| |___ ___) | |_| |  __/| |___ ___) || |
- \____|____/ \___/|_|   |_____|____/ |_|
-)" << "\n";
-    std::cout << "Hello, Welcome to CSOPESY commandline!\n";
-    std::cout << "Group developers:\nKeion Clei Chua\nLinus Carl "
-                 "Perdon\nMartin Tengco\nTremayne Dela Cruz";
-    std::cout << "Type 'exit' to quit, 'clear' to clear the screen\n\n";
+    printHeaderContent();
   }
 
   // Called by Marquee on every frame.
@@ -54,13 +44,40 @@ public:
   }
 
   // TODO: clear the screen and call printHeader() again
-  void clear() {}
+  void clear() {
+    std::lock_guard<std::mutex> lock(mtx);
+    #ifdef _WIN32
+        system("cls");
+    #else
+        system("clear");
+    #endif
+        printHeaderContent();
+
+    frame = "";
+    
+    lastLength = 0; // Reset length so redraw() doesn't erase the new line
+    redraw();
+  }
 
 private:
   std::mutex mtx;
   std::string frame;
   std::string typed;
   size_t lastLength = 0;
+
+  void printHeaderContent() {
+    std::cout << R"(
+  ____ ____   ___  ____  _____ ______   __
+ / ___/ ___| / _ \|  _ \| ____/ ___\ \ / /
+| |   \___ \| | | | |_) |  _| \___ \\ V /
+| |___ ___) | |_| |  __/| |___ ___) || |
+ \____|____/ \___/|_|   |_____|____/ |_|
+)" << "\n";
+    std::cout << "Hello, Welcome to CSOPESY commandline!\n";
+    std::cout << "Group developers:\nKeion Clei Chua\nLinus Carl "
+                 "Perdon\nMartin Tengco\nTremayne Dela Cruz\n\n";
+    std::cout << "Type 'exit' to quit, 'clear' to clear the screen\n\n";
+  }
 
   // Rewrites the bottom line. Only call while mtx is locked.
   void redraw() {

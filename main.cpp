@@ -69,6 +69,11 @@ int main() {
     }
   });
 
+  interpreter.registerCommand(
+  "clear", "clear - clears the screen",
+  [&console](const string &) {console.clear();}
+  );
+
   console.printHeader();
   thread marqueeThread(&Marquee::run, &marquee);
   console.showTyped(""); // draw the first prompt
