@@ -18,6 +18,13 @@ public:
       return false;
 
     int key = _getch();
+
+    // Handle non-alphanumeric keys
+    if (key == 0 || key == 224) {
+      _getch();
+      return false;
+    }
+
     if (key == '\r') {
       line = typed;
       typed = "";
