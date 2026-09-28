@@ -47,19 +47,28 @@ int main() {
       [&marquee, &console](const string &args) {
         if (args.empty()) {
           console.print("follow the format of set_speed <integer>");
+          return;
         }
 
-        try {
-          int ms = stoi(args);
-          if (ms > 0) {
-            marquee.setSpeed(ms);
-          } else {
-            console.print(
-                "speed must be a positive integer that is greater than 0");
+        for (char c : args) {
+          if (!isdigit(c)) {
+            console.print("speed must be a positive whole number");
+            return;
           }
-        } catch (const exception &) {
-          console.print("not a number");
         }
+
+        if (args.size() > 9) {
+          console.print("speed is too large");
+          return;
+        }
+
+        int ms = stoi(args);
+        if (ms == 0) {
+          console.print("speed must be greater than 0");
+          return;
+        }
+
+        marquee.setSpeed(ms);
       });
 
   interpreter.registerCommand("clear", "clear - clears the screen",
