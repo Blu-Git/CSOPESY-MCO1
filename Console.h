@@ -48,13 +48,12 @@ public:
     std::lock_guard<std::mutex> lock(mtx);
     #ifdef _WIN32
         system("cls");
-    #else
+    #elif defined(__linux__) || defined(__APPLE__)
         system("clear");
     #endif
         printHeaderContent();
 
     frame = "";
-    
     lastLength = 0; // Reset length so redraw() doesn't erase the new line
     redraw();
   }
