@@ -3,7 +3,6 @@
 
 class Desktop {
 public:
-  bool powerButtonPressed = false;
 
   void loadWallpaper(const char *filePath);
   void unloadWallpaper();

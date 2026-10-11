@@ -1,4 +1,7 @@
 #include "Desktop.h"
+#include "FilesApp.h"
+#include "NotesApp.h"
+#include "Taskbar.h"
 #include "imgui.h"
 #include "imgui_impl_glfw.h"
 #include "imgui_impl_opengl3.h"
@@ -32,10 +35,15 @@ int main() {
   // System services go here
   Desktop desktop;
   desktop.loadWallpaper(WALLPAPER_PATH);
+  NotesApp notesApp;
+  FilesApp filesApp;
+  Taskbar taskbar;
+  taskbar.addIcon("NOTE", "Notes", &notesApp);
+  taskbar.addIcon("FILE", "Files", &filesApp);
   // TODO:: ADD EVERYTHING ELSE HERE
 
   // Main loop: runs until PWR is clicked
-  while (!desktop.powerButtonPressed) {
+  while (!taskbar.powerButtonPressed) {
     glfwPollEvents();
     // NOTE: This ignores the "X" and only use the PWR button
     glfwSetWindowShouldClose(window, GLFW_FALSE);
@@ -46,6 +54,9 @@ int main() {
 
     // TODO: OTHER DRAWS GO HERE
     desktop.draw();
+    notesApp.draw();
+    filesApp.draw();
+    taskbar.draw();
 
     ImGui::Render();
     int width, height;
