@@ -18,9 +18,9 @@ void FilesApp::draw() {
       {"Downloads", "Folder", "--"},
       {"Pictures", "Folder", "--"},
       {"notes.txt", "Text file", "2 KB"},
-      {"report.docx", "Document", "148 KB"},
-      {"wallpaper.jpg", "Image", "1.2 MB"},
-      {"main.cpp", "C++ source", "3 KB"},
+      {"cultofthetree.docx", "Document", "148 KB"},
+      {"orangepeel.jpg", "Image", "1.2 MB"},
+      {"severedcircle2.cpp", "C++ source", "3 KB"},
   };
   int fileCount = sizeof(files) / sizeof(files[0]);
 
