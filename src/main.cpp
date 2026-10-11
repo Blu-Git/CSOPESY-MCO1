@@ -1,0 +1,68 @@
+#include "Desktop.h"
+#include "imgui.h"
+#include "imgui_impl_glfw.h"
+#include "imgui_impl_opengl3.h"
+#include <GLFW/glfw3.h>
+#include <iostream>
+
+// NOTE: FEEL FREE TO MODIFY THESE
+const int WINDOW_WIDTH = 1280;
+const int WINDOW_HEIGHT = 720;
+const char *WINDOW_TITLE = "CSOPESY Desktop OS Emulator";
+const char *WALLPAPER_PATH = "assets/wallpaper.jpg";
+
+int main() {
+  std::cout << "Starting..." << std::endl;
+
+  // Bootstrapping and create the window
+  glfwInit();
+  glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+  glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
+  glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+  GLFWwindow *window =
+      glfwCreateWindow(WINDOW_WIDTH, WINDOW_HEIGHT, WINDOW_TITLE, NULL, NULL);
+  glfwMakeContextCurrent(window);
+  glfwSwapInterval(1);
+
+  // Start ImGui
+  ImGui::CreateContext();
+  ImGui_ImplGlfw_InitForOpenGL(window, true);
+  ImGui_ImplOpenGL3_Init("#version 330");
+
+  // System services go here
+  Desktop desktop;
+  desktop.loadWallpaper(WALLPAPER_PATH);
+  // TODO:: ADD EVERYTHING ELSE HERE
+
+  // Main loop: runs until PWR is clicked
+  while (!desktop.powerButtonPressed) {
+    glfwPollEvents();
+    // NOTE: This ignores the "X" and only use the PWR button
+    glfwSetWindowShouldClose(window, GLFW_FALSE);
+
+    ImGui_ImplOpenGL3_NewFrame();
+    ImGui_ImplGlfw_NewFrame();
+    ImGui::NewFrame();
+
+    // TODO: OTHER DRAWS GO HERE
+    desktop.draw();
+
+    ImGui::Render();
+    int width, height;
+    glfwGetFramebufferSize(window, &width, &height);
+    glViewport(0, 0, width, height);
+    glClear(GL_COLOR_BUFFER_BIT);
+    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    glfwSwapBuffers(window);
+  }
+
+  // CLEANUP FOR SHUTDOWN
+  std::cout << "Shutting down..." << std::endl;
+  desktop.unloadWallpaper();
+  ImGui_ImplOpenGL3_Shutdown();
+  ImGui_ImplGlfw_Shutdown();
+  ImGui::DestroyContext();
+  glfwDestroyWindow(window);
+  glfwTerminate();
+  return 0;
+}
