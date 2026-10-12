@@ -13,6 +13,8 @@ const int WINDOW_WIDTH = 1280;
 const int WINDOW_HEIGHT = 720;
 const char *WINDOW_TITLE = "CSOPESY Desktop OS Emulator";
 const char *WALLPAPER_PATH = "assets/wallpaper.jpg";
+const char *NOTES_ICON_PATH = "assets/notepad.png";
+const char *FILES_ICON_PATH = "assets/file_explorer.png";
 
 int main() {
   std::cout << "Starting..." << std::endl;
@@ -38,8 +40,8 @@ int main() {
   NotesApp notesApp;
   FilesApp filesApp;
   Taskbar taskbar;
-  taskbar.addIcon("NOTE", "Notes", &notesApp);
-  taskbar.addIcon("FILE", "Files", &filesApp);
+  taskbar.addIcon("Notes", NOTES_ICON_PATH, &notesApp);
+  taskbar.addIcon("Files", FILES_ICON_PATH, &filesApp);
   // TODO:: ADD EVERYTHING ELSE HERE
 
   // Main loop: runs until PWR is clicked
@@ -70,6 +72,7 @@ int main() {
   // CLEANUP FOR SHUTDOWN
   std::cout << "Shutting down..." << std::endl;
   desktop.unloadWallpaper();
+  taskbar.unloadIcons();
   ImGui_ImplOpenGL3_Shutdown();
   ImGui_ImplGlfw_Shutdown();
   ImGui::DestroyContext();
