@@ -1,6 +1,7 @@
 #include "Desktop.h"
 #include "FilesApp.h"
 #include "NotesApp.h"
+#include "TaskManager.h"
 #include "Taskbar.h"
 #include "imgui.h"
 #include "imgui_impl_glfw.h"
@@ -15,6 +16,7 @@ const char *WINDOW_TITLE = "CSOPESY Desktop OS Emulator";
 const char *WALLPAPER_PATH = "assets/wallpaper.jpg";
 const char *NOTES_ICON_PATH = "assets/notepad.png";
 const char *FILES_ICON_PATH = "assets/file_explorer.png";
+const char *TASKMANAGER_ICON_PATH = "assets/monitor.png"; // Computer icons created by xnimrodx - Flaticon. Link: https://www.flaticon.com/free-icons/computer
 
 int main() {
   std::cout << "Starting..." << std::endl;
@@ -39,9 +41,11 @@ int main() {
   desktop.loadWallpaper(WALLPAPER_PATH);
   NotesApp notesApp;
   FilesApp filesApp;
+  TaskManager taskManager;
   Taskbar taskbar;
   taskbar.addIcon("Notes", NOTES_ICON_PATH, &notesApp);
   taskbar.addIcon("Files", FILES_ICON_PATH, &filesApp);
+  taskbar.addIcon("TskMngr", TASKMANAGER_ICON_PATH, &taskManager);
   // TODO:: ADD EVERYTHING ELSE HERE
 
   // Main loop: runs until PWR is clicked
@@ -58,6 +62,7 @@ int main() {
     desktop.draw();
     notesApp.draw();
     filesApp.draw();
+    taskManager.draw();
     taskbar.draw();
 
     ImGui::Render();
