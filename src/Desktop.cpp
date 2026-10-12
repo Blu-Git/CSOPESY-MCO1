@@ -1,5 +1,6 @@
 #include "Desktop.h"
 #include <GLFW/glfw3.h>
+#include <ctime>
 
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb_image.h"
@@ -36,6 +37,28 @@ void Desktop::draw() {
 
   // Wallpaper
   ImGui::Image((ImTextureID)wallpaperTexture, screen);
+
+  std::time_t now = std::time(nullptr);
+  const std::tm *localTime = std::localtime(&now);
+  char clockText[16];
+  if (localTime != nullptr &&
+      std::strftime(clockText, sizeof(clockText), "%H:%M:%S", localTime) > 0) {
+    const float fontSize = ImGui::GetFontSize();
+    const ImVec2 textSize = ImGui::CalcTextSize(clockText);
+    const ImVec2 padding(12.0f, 8.0f);
+    const ImVec2 position(screen.x - textSize.x - padding.x * 2.0f - 20.0f,
+                          20.0f);
+    ImDrawList *foreground = ImGui::GetForegroundDrawList();
+    foreground->AddRectFilled(
+        position,
+        ImVec2(position.x + textSize.x + padding.x * 2.0f,
+               position.y + fontSize + padding.y * 2.0f),
+        IM_COL32(8, 12, 20, 190), 8.0f);
+    foreground->AddText(
+        ImGui::GetFont(), fontSize,
+        ImVec2(position.x + padding.x, position.y + padding.y),
+        IM_COL32(255, 255, 255, 255), clockText);
+  }
 
   ImGui::End();
 }
