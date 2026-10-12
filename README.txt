@@ -1,7 +1,10 @@
 CSOPESY SEMI-MAJOR OUTPUT 2 - DESKTOP-STYLE OS MOCK-UP
 
 Contributors: 
-  Keion Chua (Member 4)
+  Carl Pauling
+  Martin Tengco
+  Tremayne Dela Cruz
+  Keion Chua 
 
 PROJECT OVERVIEW
 This project is a desktop-style operating-system mock-up built with GLFW,
