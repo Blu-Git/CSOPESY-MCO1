@@ -37,16 +37,5 @@ void Desktop::draw() {
   // Wallpaper
   ImGui::Image((ImTextureID)wallpaperTexture, screen);
 
-  // PWR button position (FEEL FREE TO MODIFY THIS)
-  ImGui::SetCursorPos(ImVec2(screen.x - 75, screen.y - 47));
-  ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.6f, 0.1f, 0.1f, 1.0f)); // red
-  ImGui::PushStyleColor(ImGuiCol_ButtonHovered,
-                        ImVec4(0.8f, 0.15f, 0.15f, 1.0f)); // lighter red
-  if (ImGui::Button("PWR", ImVec2(60, 35))) {
-    powerButtonPressed = true;
-  }
-  ImGui::PopStyleColor(2);
-  ImGui::SetItemTooltip("Shut down");
-
   ImGui::End();
 }
