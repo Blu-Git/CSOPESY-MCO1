@@ -1,0 +1,4 @@
+build/
+csopesy
+*.exe
+*.ini
