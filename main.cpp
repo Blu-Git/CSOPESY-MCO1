@@ -193,6 +193,29 @@ std::atomic<bool> running{true};       // set to false on "exit"
 //        Set cores[coreId] = nullptr; so this core is free again.
 //      The scheduler will notice the free core and hand it the next process.
 
+void coreWorker(int coreID) {
+  while(running){
+    Process* p = nullptr;
+    {
+      std::lock_guard<std::mutex> lock(mtx);
+      p = cores[coreID];
+    }
+
+    if(p == nullptr){
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+      continue;
+    }
+
+    p->executeNext(coreID);
+
+    if(p->isFinished()){
+      std::lock_guard<std::mutex> lock(mtx);
+      finished.push_back(p);
+      cores[coreID] = nullptr;
+    }
+  }
+}
+
 // ============================================================
 // MEMBER 4: screen -ls
 // ============================================================
