@@ -167,6 +167,25 @@ std::atomic<bool> running{true};       // set to false on "exit"
 //
 // Never sort the queue. Always taking from the front is what makes this FCFS.
 
+void schedulerLoop() {
+  while (running) {
+    { // block to lock and unlock mtx
+      std::lock_guard<std::mutex> lock(mtx);
+
+      for (int i = 0; i < NUM_CORES - 1; i++) {
+        if (cores[i] == nullptr && !readyQueue.empty()) {
+          Process* p = readyQueue.front();
+          readyQueue.pop_front();
+          p->coreId = i;
+          cores[i] = p;
+        }
+      }
+    }
+    
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+  }
+}
+
 // ============================================================
 // MEMBER 3: Core worker threads
 // ============================================================
