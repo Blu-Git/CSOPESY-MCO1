@@ -15,7 +15,6 @@ Scheduler::~Scheduler() {
     stop();
 }
 
-//       workers.emplace_back(&Scheduler::coreWorker, this, i);
 void Scheduler::start() {
     if (running) return;
     running = true;
