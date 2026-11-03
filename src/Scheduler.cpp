@@ -5,130 +5,97 @@
 #include <iostream>
 
 // ============================================================
-// Scheduler.cpp  —  Role 3 (+ batchLoop: Role 4)
-// ============================================================
-// Pre-implemented: constructor, destructor, startBatch/stopBatch,
-//   isBatchRunning, getTotalCoreCount, getReadyQueueSize,
-//   getWaitingQueueSize, getFinishedProcesses.
-//
-// TODO stubs: start, stop, addProcess, findProcess,
-//   getActiveCoreCount, getRunningProcesses,
-//   schedulerLoop, coreWorker, batchLoop.
-// ============================================================
-
-
-// ============================================================
-// PRE-IMPLEMENTED: Constructor / Destructor
+// Scheduler.cpp  —  Role 3
 // ============================================================
 
 Scheduler::Scheduler(const SystemConfig& config)
     : config(config), cores(config.numCPU, nullptr) {}
 
 Scheduler::~Scheduler() {
-    stop(); // Ensure threads are cleaned up when the object is destroyed
+    stop();
 }
 
-
-// ============================================================
-// TODO (Role 3): Implement start()
-// Launch schedulerThread, numCPU worker threads, and batchThread.
-//
-// Template:
-//   running = true;
-//   schedulerThread = std::thread(&Scheduler::schedulerLoop, this);
-//   for (int i = 0; i < config.numCPU; i++)
 //       workers.emplace_back(&Scheduler::coreWorker, this, i);
-//   batchThread = std::thread(&Scheduler::batchLoop, this);
-// ============================================================
 void Scheduler::start() {
+    if (running) return;
+    running = true;
 
-    // TODO: implement body here
+    schedulerThread = std::thread(&Scheduler::schedulerLoop, this);
 
+    workers.reserve(config.numCPU);
+    for (int i = 0; i < config.numCPU; i++) {
+        workers.emplace_back(&Scheduler::coreWorker, this, i);
+    }
+
+    batchThread = std::thread(&Scheduler::batchLoop, this);
 }
 
-
-// ============================================================
-// TODO (Role 3): Implement stop()
-// Signal all threads to finish, then join them.
-//
-// Template:
-//   if (!running) return;
-//   running = false;
-//   batchGenerating = false;
-//   if (schedulerThread.joinable()) schedulerThread.join();
-//   for (auto& w : workers) if (w.joinable()) w.join();
-//   workers.clear();
-//   if (batchThread.joinable()) batchThread.join();
-// ============================================================
 void Scheduler::stop() {
+    if (!running) return;
+    running = false;
+    batchGenerating = false;
 
-    // TODO: implement body here
+    if (schedulerThread.joinable()) {
+        schedulerThread.join();
+    }
+    for (auto& w : workers) {
+        if (w.joinable()) {
+            w.join();
+        }
+    }
+    workers.clear();
 
+    if (batchThread.joinable()) {
+        batchThread.join();
+    }
 }
 
-
-// ============================================================
-// TODO (Role 3): Implement addProcess()
-//
-// Template:
-//   std::lock_guard<std::mutex> lock(mtx);
-//   readyQueue.push_back(proc);
-//   allProcesses.push_back(proc);
-// ============================================================
 void Scheduler::addProcess(std::shared_ptr<Process> proc) {
-    (void)proc;
-    // TODO: implement body here
-
+    if (!proc) return;
+    std::lock_guard<std::mutex> lock(mtx);
+    if (proc->state == ProcessState::WAITING) {
+        waitingQueue.push_back(proc);
+    } else {
+        readyQueue.push_back(proc);
+    }
+    allProcesses.push_back(proc);
 }
 
-
-// ============================================================
-// TODO (Role 3): Implement findProcess()
-//
-// Template:
-//   std::lock_guard<std::mutex> lock(mtx);
-//   for (const auto& p : allProcesses)
-//       if (p->name == name) return p;
-//   return nullptr;
-// ============================================================
 std::shared_ptr<Process> Scheduler::findProcess(const std::string& name) {
-    (void)name;
-    // TODO: implement body here
-
+    std::lock_guard<std::mutex> lock(mtx);
+    for (const auto& p : allProcesses) {
+        if (p->name == name) {
+            return p;
+        }
+    }
     return nullptr;
 }
 
-
-// ============================================================
-// PRE-IMPLEMENTED: Batch controls
-// ============================================================
-
-void Scheduler::startBatch() { batchGenerating = true; }
-void Scheduler::stopBatch()  { batchGenerating = false; }
-bool Scheduler::isBatchRunning() const { return batchGenerating; }
-
-
-// ============================================================
-// TODO (Role 3): Implement getActiveCoreCount()
-// Count how many slots in cores[] are non-null.
-//
-// Template:
-//   std::lock_guard<std::mutex> lock(mtx);
-//   int active = 0;
-//   for (const auto& c : cores) if (c != nullptr) active++;
-//   return active;
-// ============================================================
-int Scheduler::getActiveCoreCount() {
-
-    // TODO: implement body here
-
-    return 0;
+int Scheduler::nextPid() {
+    std::lock_guard<std::mutex> lock(mtx);
+    return ++processCounter;
 }
 
+void Scheduler::startBatch() {
+    batchGenerating = true;
+}
 
-// ============================================================
-// PRE-IMPLEMENTED: Simple metric getters
-// ============================================================
+void Scheduler::stopBatch() {
+    batchGenerating = false;
+}
+
+bool Scheduler::isBatchRunning() const {
+    return batchGenerating;
+}
+
+int Scheduler::getActiveCoreCount() {
+    std::lock_guard<std::mutex> lock(mtx);
+    int active = 0;
+    for (const auto& c : cores) {
+        if (c != nullptr) active++;
+    }
+    return active;
+}
 
 int Scheduler::getTotalCoreCount() const {
     return config.numCPU;
@@ -149,85 +116,144 @@ std::vector<std::shared_ptr<Process>> Scheduler::getFinishedProcesses() {
     return finishedList;
 }
 
-
-// ============================================================
-// TODO (Role 3): Implement getRunningProcesses()
-// Collect non-null entries from cores[] into a vector snapshot.
-//
-// Template:
-//   std::lock_guard<std::mutex> lock(mtx);
-//   std::vector<std::shared_ptr<Process>> result;
-//   for (const auto& c : cores) if (c != nullptr) result.push_back(c);
-//   return result;
-// ============================================================
 std::vector<std::shared_ptr<Process>> Scheduler::getRunningProcesses() {
-
-    // TODO: implement body here
-
-    return {};
+    std::lock_guard<std::mutex> lock(mtx);
+    std::vector<std::shared_ptr<Process>> result;
+    for (const auto& c : cores) {
+        if (c != nullptr) {
+            result.push_back(c);
+        }
+    }
+    return result;
 }
 
-
-// ============================================================
-// TODO (Role 3): Implement schedulerLoop()
-// Central tick loop. See Scheduler.h for detailed step-by-step.
-//
-// Key points:
-//   - Runs on its own thread; loop while (running).
-//   - Each cycle: increment cpuCycles, wake sleeping procs,
-//     dispatch ready→idle cores, (RR) preempt quantum-expired procs.
-//   - All queue/core operations require holding mtx.
-//   - Sleep ~10ms between cycles to prevent busy-spinning.
-//
-// FCFS vs RR difference:
-//   FCFS: skip step 4 (no preemption).
-//   RR:   add step 4 — if quantumUsed >= quantumCycles and not finished,
-//         move process back to readyQueue and free the core.
-// ============================================================
 void Scheduler::schedulerLoop() {
+    while (running) {
+        {
+            std::lock_guard<std::mutex> lock(mtx);
+            cpuCycles++;
 
-    // TODO: implement body here
+            // 1. Advance sleeping processes in waiting queue
+            for (auto it = waitingQueue.begin(); it != waitingQueue.end(); ) {
+                auto& p = *it;
+                p->sleepTicksRemaining--;
+                if (p->sleepTicksRemaining <= 0) {
+                    p->state = ProcessState::READY;
+                    readyQueue.push_back(p);
+                    it = waitingQueue.erase(it);
+                } else {
+                    ++it;
+                }
+            }
 
+            // 2. Dispatch ready processes to idle cores (across ALL numCPU cores)
+            for (int i = 0; i < config.numCPU; i++) {
+                if (cores[i] == nullptr && !readyQueue.empty()) {
+                    auto p = readyQueue.front();
+                    readyQueue.pop_front();
+                    p->coreId = i;
+                    p->state = ProcessState::RUNNING;
+                    p->quantumUsed = 0;
+                    cores[i] = p;
+                }
+            }
+        }
+
+        std::this_thread::sleep_for(std::chrono::milliseconds(TICK_MS));
+    }
 }
 
-
-// ============================================================
-// TODO (Role 3): Implement coreWorker(coreId)
-// Per-core execution loop. See Scheduler.h for detailed steps.
-//
-// Key points:
-//   - Runs on its own thread; loop while (running).
-//   - Check cores[coreId] under lock; skip if nullptr.
-//   - delay-per-exec: use a busy-wait loop (while loop counting
-//     cycles) or approximate with a sleep for testing.
-//   - After executeNext(), check state:
-//       WAITING  → move to waitingQueue, clear cores[coreId].
-//       FINISHED → move to finishedList, clear cores[coreId].
-//
-// @param coreId  Index of the CPU core this thread manages
-// ============================================================
 void Scheduler::coreWorker(int coreId) {
-    (void)coreId;
-    // TODO: implement body here
+    while (running) {
+        std::shared_ptr<Process> p = nullptr;
+        {
+            std::lock_guard<std::mutex> lock(mtx);
+            p = cores[coreId];
+        }
 
+        if (p == nullptr) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(TICK_MS));
+            continue;
+        }
+
+        // Wait 1 tick per instruction, plus delay-per-exec (outside lock)
+        int delayTicks = 1 + static_cast<int>(config.delayPerExec);
+        std::this_thread::sleep_for(std::chrono::milliseconds(delayTicks * TICK_MS));
+
+        if (!running) break;
+
+        // Execute instruction
+        p->executeNext(coreId, cpuCycles.load());
+        p->quantumUsed++;
+
+        // Process state transition under lock
+        {
+            std::lock_guard<std::mutex> lock(mtx);
+            if (p->state == ProcessState::WAITING) {
+                // Relinquished CPU core due to SLEEP instruction
+                waitingQueue.push_back(p);
+                cores[coreId] = nullptr;
+            } else if (p->isFinished()) {
+                p->state = ProcessState::FINISHED;
+                finishedList.push_back(p);
+                cores[coreId] = nullptr;
+            } else if (config.scheduler == "rr" &&
+                       p->quantumUsed >= static_cast<int>(config.quantumCycles)) {
+                // Round Robin: quantum expired, preempt to ready queue
+                p->state = ProcessState::READY;
+                p->coreId = -1;
+                p->quantumUsed = 0;
+                readyQueue.push_back(p);
+                cores[coreId] = nullptr;
+            }
+        }
+    }
 }
 
-
-// ============================================================
-// TODO (Role 3 / Role 4): Implement batchLoop()
-// Auto-generates processes named p01, p02, ... when batchGenerating.
-// See Scheduler.h for detailed steps.
-//
-// Naming: use std::setw(2) and std::setfill('0') for zero-padding:
-//   std::ostringstream oss;
-//   oss << "p" << std::setw(2) << std::setfill('0') << currentId;
-//   std::string pname = oss.str(); // e.g. "p01", "p10", "p1240"
-//
-// Frequency: batchProcessFreq is in CPU cycles. You can approximate
-//   by sleeping batchProcessFreq * some_ms between generations.
-// ============================================================
 void Scheduler::batchLoop() {
+    uint64_t lastCycle = 0;
+    while (running) {
+        if (batchGenerating) {
+            uint64_t currentCycle = cpuCycles.load();
+            if (currentCycle - lastCycle >= config.batchProcessFreq) {
+                lastCycle = currentCycle;
 
-    // TODO: implement body here
+                int currentId = 0;
+                std::string procName;
+                {
+                    std::lock_guard<std::mutex> lock(mtx);
+                    while (true) {
+                        processCounter++;
+                        std::ostringstream oss;
+                        oss << "p" << std::setw(2) << std::setfill('0') << processCounter;
+                        std::string candidate = oss.str();
 
+                        // Skip names already taken by manual processes (screen -s)
+                        bool taken = false;
+                        for (const auto& proc : allProcesses) {
+                            if (proc->name == candidate) {
+                                taken = true;
+                                break;
+                            }
+                        }
+                        if (!taken) {
+                            currentId = processCounter;
+                            procName = candidate;
+                            break;
+                        }
+                    }
+                }
+
+                auto newProc = Process::createRandomProcess(currentId, procName,
+                                                           config.minIns, config.maxIns);
+                if (newProc != nullptr) {
+                    addProcess(newProc);
+                }
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(TICK_MS));
+        } else {
+            lastCycle = cpuCycles.load();
+            std::this_thread::sleep_for(std::chrono::milliseconds(TICK_MS * 2));
+        }
+    }
 }
