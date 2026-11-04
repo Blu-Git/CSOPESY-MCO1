@@ -6,14 +6,15 @@
 #include <iostream>
 #include <memory>
 #include <string>
+#include <vector>
 
-// TODO: use proc->getLogs() once Martin adds it.
 void displayProcessSmi(std::shared_ptr<Process> proc) {
   std::cout << "\nProcess name: " << proc->name << "\n";
   std::cout << "ID:           " << proc->pid << "\n";
   std::cout << "\nLogs:\n";
-  for (int i = 0; i < (int)proc->logs.size(); i++) {
-    std::cout << proc->logs[i] << "\n";
+  std::vector<std::string> logs = proc->getLogs();
+  for (int i = 0; i < (int)logs.size(); i++) {
+    std::cout << logs[i] << "\n";
   }
   std::cout << "\n";
 
@@ -55,8 +56,6 @@ int main() {
 
   Initializer initializer;
   std::unique_ptr<Scheduler> scheduler = nullptr;
-  int screenProcessIdCounter =
-      1000; // TODO: use scheduler->nextPid() once Keion adds it.
 
   std::string line;
   while (true) {
@@ -106,9 +105,8 @@ int main() {
       }
 
       SystemConfig cfg = initializer.getConfig();
-      screenProcessIdCounter++;
       std::shared_ptr<Process> proc = Process::createRandomProcess(
-          screenProcessIdCounter, name, cfg.minIns, cfg.maxIns);
+          scheduler->nextPid(), name, cfg.minIns, cfg.maxIns);
       if (proc == nullptr) {
         std::cout << "Error: could not create process " << name << ".\n";
         continue;
