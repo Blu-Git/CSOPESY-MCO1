@@ -2,109 +2,64 @@
 
 #include "Config.h"
 #include "ProcessModel.h"
-#include <deque>
-#include <vector>
-#include <thread>
-#include <mutex>
 #include <atomic>
+#include <deque>
 #include <memory>
+#include <mutex>
 #include <string>
+#include <thread>
+#include <vector>
 
-// ============================================================
-// Scheduler.h  —  Role 3
-// ============================================================
-// The Scheduler manages the multi-core CPU simulation.
-// It owns:
-//   - A ready queue (deque) of processes waiting for a core
-//   - A waiting queue for sleeping processes (SLEEP instruction)
-//   - A cores[] vector tracking which process is on each core
-//   - A finished list of completed processes
-//   - A batch thread (for scheduler-start / scheduler-stop)
-//   - Worker threads — one per CPU core
-//
-// Threading model:
-//   - schedulerLoop() runs on its own thread (schedulerThread).
-//     It advances global cycles, manages sleeping processes,
-//     and dispatches ready processes to available cores.
-//   - coreWorker(coreId) runs on its own thread (one per core).
-//     Each worker repeatedly checks its assigned slot in cores[],
-//     paces execution to 1 tick (+ delay-per-exec), executes the
-//     next instruction, and handles preemption/completion/sleep.
-//   - batchLoop() runs on batchThread.
-//     It creates new processes every batchProcessFreq ticks when
-//     batchGenerating is true, skipping any names taken via screen -s.
-//
-// Synchronization:
-//   All access to readyQueue, waitingQueue, cores[], finishedList,
-//   and allProcesses is protected by std::lock_guard<std::mutex>(mtx).
-// ============================================================
-
+// Threads: one scheduler thread (ticks + dispatch), one worker per core,
+// one batch thread. All queues and cores[] are guarded by mtx.
 class Scheduler {
 public:
-    // Simulation tick duration in milliseconds (10 ms per CPU tick)
-    static constexpr int TICK_MS = 10;
+  static constexpr int TICK_MS = 10; // real time per CPU tick
 
-    // Constructor / Destructor
-    explicit Scheduler(const SystemConfig& config);
-    ~Scheduler();
+  explicit Scheduler(const SystemConfig &config);
+  ~Scheduler();
 
-    // Starts the scheduler, core worker threads, and batch generator
-    void start();
+  void start();
+  void stop();
 
-    // Signals all threads to stop and joins them cleanly
-    void stop();
+  void addProcess(std::shared_ptr<Process> proc);
+  std::shared_ptr<Process>
+  findProcess(const std::string &name); // includes finished
+  int nextPid();
 
-    // Adds a newly created process to the ready queue and allProcesses registry
-    void addProcess(std::shared_ptr<Process> proc);
+  void startBatch();
+  void stopBatch();
+  bool isBatchRunning() const;
 
-    // Searches allProcesses for a process with the given name (active or finished)
-    std::shared_ptr<Process> findProcess(const std::string& name);
-
-    // Allocates next sequential unique PID
-    int nextPid();
-
-    // Batch process generation controls (scheduler-start / scheduler-stop)
-    void startBatch();
-    void stopBatch();
-    bool isBatchRunning() const;
-
-    // Metrics for screen -ls and report-util
-    int getActiveCoreCount();
-    int getTotalCoreCount() const;
-    int getReadyQueueSize();
-    int getWaitingQueueSize();
-    std::vector<std::shared_ptr<Process>> getRunningProcesses();
-    std::vector<std::shared_ptr<Process>> getFinishedProcesses();
+  int getActiveCoreCount();
+  int getTotalCoreCount() const;
+  int getReadyQueueSize();
+  int getWaitingQueueSize();
+  std::vector<std::shared_ptr<Process>> getRunningProcesses();
+  std::vector<std::shared_ptr<Process>> getFinishedProcesses();
 
 private:
-    SystemConfig config;
+  SystemConfig config;
 
-    // Atomic flags
-    std::atomic<bool>     running{false};
-    std::atomic<bool>     batchGenerating{false};
-    std::atomic<uint64_t> cpuCycles{0};  // Global CPU tick counter
+  std::atomic<bool> running{false};
+  std::atomic<bool> batchGenerating{false};
+  std::atomic<uint64_t> cpuCycles{0};
 
-    int processCounter{0}; // Tracks process IDs and naming sequences
+  int processCounter{0};   // process IDs
+  int batchNameCounter{0}; // batch names p01, p02, ...
 
-    // Shared data structures — access protected by mtx
-    std::mutex                             mtx;
-    std::deque<std::shared_ptr<Process>>   readyQueue;    // Processes waiting for an idle core
-    std::vector<std::shared_ptr<Process>>  waitingQueue;  // Sleeping processes
-    std::vector<std::shared_ptr<Process>>  cores;         // cores[i] = process currently on core i
-    std::vector<std::shared_ptr<Process>>  finishedList;  // Completed processes
-    std::vector<std::shared_ptr<Process>>  allProcesses;  // All processes ever registered
+  std::mutex mtx;
+  std::deque<std::shared_ptr<Process>> readyQueue;
+  std::vector<std::shared_ptr<Process>> waitingQueue; // sleeping processes
+  std::vector<std::shared_ptr<Process>> cores;        // nullptr = idle core
+  std::vector<std::shared_ptr<Process>> finishedList;
+  std::vector<std::shared_ptr<Process>> allProcesses;
 
-    // Threads
-    std::thread              schedulerThread;
-    std::vector<std::thread> workers;
-    std::thread              batchThread;
+  std::thread schedulerThread;
+  std::vector<std::thread> workers;
+  std::thread batchThread;
 
-    // Central scheduler dispatch loop
-    void schedulerLoop();
-
-    // Core worker execution loop (one thread per CPU core)
-    void coreWorker(int coreId);
-
-    // Batch generation loop (runs on batchThread)
-    void batchLoop();
+  void schedulerLoop();
+  void coreWorker(int coreId);
+  void batchLoop();
 };
