@@ -1,13 +1,13 @@
 CSOPESY MCO1 - OS Emulator / Process Scheduler
 ===============================================
 Group Members:
-  [TODO: Member 1 Name]
-  [TODO: Member 2 Name]
-  [TODO: Member 3 Name]
-  [TODO: Member 4 Name]
+  Chua, Keion
+  Dela Cruz, Tremayne
+  Pauling, Carl
+  Tengco, Martin
 
-Section: [TODO: Section]
-Submission Date: [TODO: Date]
+Section: S04
+Submission Date: November 4, 2026
 
 ----------------------------------------------
 HOW TO BUILD
