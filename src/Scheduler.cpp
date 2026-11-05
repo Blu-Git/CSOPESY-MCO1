@@ -197,6 +197,15 @@ void Scheduler::coreWorker(int coreId) {
         readyQueue.push_back(p);
         cores[coreId] = nullptr;
       }
+
+      if (cores[coreId] == nullptr && !readyQueue.empty()) {
+        auto next = readyQueue.front();
+        readyQueue.pop_front();
+        next->coreId = coreId;
+        next->state = ProcessState::RUNNING;
+        next->quantumUsed = 0;
+        cores[coreId] = next;
+      }
     }
   }
 }
