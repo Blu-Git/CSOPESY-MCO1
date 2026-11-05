@@ -165,10 +165,10 @@ void Scheduler::coreWorker(int coreId) {
       continue;
     }
 
-    // Wait 1 tick per instruction, plus delay-per-exec (outside lock)
-    int delayTicks = 1 + static_cast<int>(config.delayPerExec);
-    std::this_thread::sleep_for(
-        std::chrono::milliseconds(delayTicks * TICK_MS));
+    // One instruction every EXEC_MS, plus delay-per-exec ticks (outside lock)
+    long long waitMs =
+        EXEC_MS + static_cast<long long>(config.delayPerExec) * TICK_MS;
+    std::this_thread::sleep_for(std::chrono::milliseconds(waitMs));
 
     if (!running)
       break;
@@ -198,6 +198,7 @@ void Scheduler::coreWorker(int coreId) {
         cores[coreId] = nullptr;
       }
 
+      // Refill the freed core now instead of waiting for the next tick
       if (cores[coreId] == nullptr && !readyQueue.empty()) {
         auto next = readyQueue.front();
         readyQueue.pop_front();

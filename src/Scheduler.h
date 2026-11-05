@@ -15,6 +15,7 @@
 class Scheduler {
 public:
   static constexpr int TICK_MS = 10; // real time per CPU tick
+  static constexpr int EXEC_MS = 2;  // real time per instruction on a core
 
   explicit Scheduler(const SystemConfig &config);
   ~Scheduler();
