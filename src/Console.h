@@ -33,12 +33,12 @@ inline void Console::printHeader() {
 Welcome to CSOPESY Emulator!
 
 Developers:
-Carl Pauling
+Linus Carl Perdon
 Martin Tengco
 Keion Chua
 Tremayne Dela Cruz
 
-Last updated: 11-02-2026
+Last updated: 11-04-2026
 ------------------------------------------------
 )";
 }
