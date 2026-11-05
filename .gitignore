@@ -1,4 +1,4 @@
-build/
-csopesy
-*.exe
-*.ini
+csopesy.exe
+csopesy-log.txt
+*.o
+*.obj
