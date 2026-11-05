@@ -134,6 +134,15 @@ std::shared_ptr<Process> Process::createRandomProcess(int pid,
   std::mt19937 rng(std::random_device{}() ^ (uint32_t)pid);
   uint32_t totalIns = randRange(rng, minIns, maxIns);
 
-  generateBlock(proc->commands, rng, procName, totalIns, 0);
+  proc->setVariable("x", 0); // every process starts with x = 0
+
+  for (uint32_t i = 0; i < totalIns; i++) {
+    if (i % 2 == 0)
+      proc->commands.push_back(
+          std::make_shared<PrintCommand>("Value from: ", "x"));
+    else
+      proc->commands.push_back(std::make_shared<AddCommand>(
+          "x", "x", "", true, false, 0, (uint16_t)randRange(rng, 1, 10)));
+  }
   return proc;
 }

@@ -3,9 +3,12 @@
 #include "ProcessModel.h"
 #include "ReportUtil.h"
 #include "Scheduler.h"
+#include <atomic>
+#include <chrono>
 #include <iostream>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 void displayProcessSmi(std::shared_ptr<Process> proc) {
@@ -32,11 +35,26 @@ void runScreenSession(std::shared_ptr<Process> proc) {
   std::cout << "Process Name: " << proc->name << "\n";
   std::cout << "ID:           " << proc->pid << "\n\n";
 
+  std::atomic<bool> attached{true};
+  std::thread printer([&]() {
+    size_t shown = proc->getLogs().size();
+    while (attached) {
+      std::vector<std::string> logs = proc->getLogs();
+      for (; shown < logs.size(); shown++)
+        std::cout << logs[shown] << "\n";
+      std::cout.flush();
+      std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+  });
+
+  bool inputClosed = false;
   std::string cmd;
   while (true) {
     std::cout << "root:\\> ";
-    if (!std::getline(std::cin, cmd))
-      return;
+    if (!std::getline(std::cin, cmd)) {
+      inputClosed = true;
+      break;
+    }
 
     if (cmd == "process-smi") {
       displayProcessSmi(proc);
@@ -46,6 +64,11 @@ void runScreenSession(std::shared_ptr<Process> proc) {
       std::cout << "Unknown command: " << cmd << "\n";
     }
   }
+
+  attached = false;
+  printer.join();
+  if (inputClosed)
+    return;
 
   Console::clear();
   Console::printHeader();
