@@ -1,11 +1,29 @@
 #include "Scheduler.h"
+#include "MemoryManager.h"
 #include <chrono>
 #include <iomanip>
 #include <iostream>
+#include <random>
 #include <sstream>
 
-Scheduler::Scheduler(const SystemConfig &config)
-    : config(config), cores(config.numCPU, nullptr) {}
+uint32_t Scheduler::randomPow2Between(uint32_t lo, uint32_t hi) {
+  // Pre-implemented helper for Role 3:
+  // Selects a random power-of-2 between [lo, hi] inclusive.
+  if (lo >= hi)
+    return lo;
+  std::vector<uint32_t> candidates;
+  for (uint64_t v = lo; v <= hi; v <<= 1) {
+    candidates.push_back(static_cast<uint32_t>(v));
+  }
+  if (candidates.empty())
+    return lo;
+  static std::mt19937 rng(std::random_device{}());
+  std::uniform_int_distribution<size_t> dist(0, candidates.size() - 1);
+  return candidates[dist(rng)];
+}
+
+Scheduler::Scheduler(const SystemConfig &config, MemoryManager *memManager)
+    : config(config), memManager(memManager), cores(config.numCPU, nullptr) {}
 
 Scheduler::~Scheduler() { stop(); }
 
@@ -117,6 +135,7 @@ std::vector<std::shared_ptr<Process>> Scheduler::getRunningProcesses() {
 }
 
 void Scheduler::schedulerLoop() {
+  // MCO1 Core Scheduling Loop
   while (running) {
     {
       std::lock_guard<std::mutex> lock(mtx);
@@ -135,7 +154,7 @@ void Scheduler::schedulerLoop() {
         }
       }
 
-      // 2. Dispatch ready processes to idle cores (across ALL numCPU cores)
+      // 2. Dispatch ready processes to idle cores across all numCPU cores
       for (int i = 0; i < config.numCPU; i++) {
         if (cores[i] == nullptr && !readyQueue.empty()) {
           auto p = readyQueue.front();
@@ -161,6 +180,12 @@ void Scheduler::coreWorker(int coreId) {
     }
 
     if (p == nullptr) {
+      // =====================================================================
+      // TODO [Role 3]: Track Idle CPU Ticks
+      // =====================================================================
+      // Increment idleCpuTicks when core has no process assigned:
+      // idleCpuTicks.fetch_add(1);
+      // =====================================================================
       std::this_thread::sleep_for(std::chrono::milliseconds(TICK_MS));
       continue;
     }
@@ -173,6 +198,30 @@ void Scheduler::coreWorker(int coreId) {
     if (!running)
       break;
 
+    // =======================================================================
+    // TODO [Role 3]: Track Active CPU Ticks
+    // =======================================================================
+    // Increment activeCpuTicks when core is actively executing instructions:
+    // activeCpuTicks.fetch_add(1);
+    // =======================================================================
+
+    // =======================================================================
+    // TODO [Role 3]: Demand Paging & Page Fault Interaction (MO2)
+    // =======================================================================
+    // INSTRUCTIONS:
+    // 1. If memManager != nullptr, determine the target page needed by the
+    //    next instruction:
+    //    - If instruction is ReadCommand/WriteCommand:
+    //      targetPage = hexAddress / config.memPerFrame.
+    //    - If address is outside process virtual memory (!p->isAddressValid(addr)):
+    //      p->triggerViolation(addr);
+    //    - Otherwise (symbol table / normal instruction): targetPage = 0.
+    // 2. Restart instruction loop (per spec):
+    //    while (!memManager->accessPage(p->pid, targetPage, isWrite, currentTick)) {
+    //      sleep or yield;
+    //    }
+    // =======================================================================
+
     // Execute instruction
     p->executeNext(coreId, cpuCycles.load());
     p->quantumUsed++;
@@ -180,12 +229,32 @@ void Scheduler::coreWorker(int coreId) {
     // Process state transition under lock
     {
       std::lock_guard<std::mutex> lock(mtx);
+
+      // =====================================================================
+      // TODO [Role 3]: Handle Memory Access Violation (MO2)
+      // =====================================================================
+      // If p->hasMemoryViolation is true:
+      //  - Mark p->state = FINISHED.
+      //  - Deallocate process frames: memManager->deallocateProcess(p->pid).
+      //  - Free core: cores[coreId] = nullptr.
+      //  - Move to finishedList and continue.
+      // =====================================================================
+      if (p->hasMemoryViolation) {
+        p->state = ProcessState::FINISHED;
+        p->coreId = -1;
+        cores[coreId] = nullptr;
+        finishedList.push_back(p);
+        continue;
+      }
+
       if (p->state == ProcessState::WAITING) {
         // Relinquished CPU core due to SLEEP instruction
+        p->coreId = -1;
         waitingQueue.push_back(p);
         cores[coreId] = nullptr;
       } else if (p->isFinished()) {
         p->state = ProcessState::FINISHED;
+        p->coreId = -1;
         finishedList.push_back(p);
         cores[coreId] = nullptr;
       } else if (config.scheduler == "rr" &&
@@ -235,8 +304,20 @@ void Scheduler::batchLoop() {
           }
         }
 
+        // ===================================================================
+        // TODO [Role 3]: Roll Power-of-2 Memory Allocation for Batch Processes
+        // ===================================================================
+        // INSTRUCTIONS:
+        // 1. Roll random memory size in [minMemPerProc, maxMemPerProc] using:
+        //    uint32_t memSize = randomPow2Between(config.minMemPerProc, config.maxMemPerProc);
+        // 2. Pass memSize to Process::createRandomProcess(currentId, procName, minIns, maxIns, memSize).
+        // 3. Register with memory manager:
+        //    if (memManager) memManager->allocateProcess(newProc->pid, memSize);
+        // ===================================================================
+        uint32_t memSize = 64; // Fallback default until rolled by Role 3
+
         auto newProc = Process::createRandomProcess(
-            currentId, procName, config.minIns, config.maxIns);
+            currentId, procName, config.minIns, config.maxIns, memSize);
         if (newProc != nullptr) {
           addProcess(newProc);
         }

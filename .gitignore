@@ -1,4 +1,30 @@
+# Compiled binaries and executables
+*.exe
+*.out
+*.app
 csopesy.exe
-csopesy-log.txt
+
+# Build artifacts and object files
 *.o
 *.obj
+*.a
+*.lib
+*.dll
+*.so
+*.dylib
+
+# Runtime generated logs and backing store files
+csopesy-log.txt
+csopesy-backing-store.txt
+*.log
+
+# IDE, editor, and OS files
+.vscode/
+.idea/
+*.suo
+*.user
+*.userosv
+*.sln.docstates
+.DS_Store
+Thumbs.db
+Desktop.ini

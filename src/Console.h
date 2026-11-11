@@ -6,12 +6,34 @@
 #include <mutex>
 #include <string>
 
+/**
+ * @file Console.h
+ * @brief Thread-safe console output, screen clearing, and ASCII banner header.
+ * @author Role 1
+ */
 class Console {
 public:
+  /**
+   * @brief Prints the ASCII art banner and project/developer information.
+   */
   static void printHeader();
+
+  /**
+   * @brief Clears the console screen (cross-platform: "cls" on Windows, "clear" on POSIX).
+   */
   static void clear();
+
+  /**
+   * @brief Thread-safely prints a line of text to standard output.
+   * @param message Text string to output.
+   */
   static void print(const std::string &message);
-  static std::string getTimestamp(); // FORMAT: "MM/DD/YYYY HH:MM:SSAM"
+
+  /**
+   * @brief Generates a formatted current timestamp string: "MM/DD/YYYY HH:MM:SSAM/PM".
+   * @return std::string Formatted timestamp.
+   */
+  static std::string getTimestamp();
 
 private:
   static std::mutex consoleMutex;
@@ -19,7 +41,6 @@ private:
 
 inline std::mutex Console::consoleMutex;
 
-// TODO: bump the last-updated date before submitting.
 inline void Console::printHeader() {
   std::lock_guard<std::mutex> lock(consoleMutex);
   std::cout << R"(
@@ -30,7 +51,7 @@ inline void Console::printHeader() {
  \ \___ ___) | |_| | |     | |___ ___) | | |
   \____/____/ \___/|_|     |_____/____/  |_|
 ------------------------------------------------
-Welcome to CSOPESY Emulator!
+Welcome to CSOPESY Multitasking OS Emulator (MO2)!
 
 Developers:
 Carl Pauling
@@ -38,7 +59,7 @@ Martin Tengco
 Keion Chua
 Tremayne Dela Cruz
 
-Last updated: 11-02-2026
+Last updated: 11-11-2026
 ------------------------------------------------
 )";
 }

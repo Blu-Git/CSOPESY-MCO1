@@ -5,6 +5,12 @@
 
 Initializer::Initializer() : isInitialized(false) {}
 
+bool Initializer::isPowerOfTwo(uint32_t n) {
+  // Pre-implemented helper for Role 1:
+  // Bitwise check: a power of 2 has only a single bit set.
+  return n > 0 && (n & (n - 1)) == 0;
+}
+
 std::string Initializer::cleanToken(const std::string &str) {
   std::string s = str;
   if (s.size() >= 2 && s.front() == '"' && s.back() == '"') {
@@ -26,7 +32,7 @@ bool Initializer::loadConfig(const std::string &filepath) {
 
   std::string line;
   while (std::getline(file, line)) {
-    // Ignore anything after a '#'
+    // Strip inline comments starting with '#'
     size_t commentPos = line.find('#');
     if (commentPos != std::string::npos)
       line = line.substr(0, commentPos);
@@ -44,7 +50,7 @@ bool Initializer::loadConfig(const std::string &filepath) {
       continue;
     }
 
-    // stoll handles big numbers like 4294967296 for windows
+    // Safely parse numeric parameters
     long long value = 0;
     try {
       value = std::stoll(valStr);
@@ -55,9 +61,10 @@ bool Initializer::loadConfig(const std::string &filepath) {
 
     if (value < 0)
       value = 0;
-    if (value > 4294967295LL)
-      value = 4294967295LL;
 
+    // =========================================================================
+    // MCO1 Parameters (Already Implemented)
+    // =========================================================================
     if (key == "num-cpu")
       config.numCPU = (int)value;
     else if (key == "quantum-cycles")
@@ -70,8 +77,43 @@ bool Initializer::loadConfig(const std::string &filepath) {
       config.maxIns = (uint32_t)value;
     else if (key == "delay-per-exec" || key == "delays-per-exec")
       config.delayPerExec = (uint32_t)value;
+
+    // =========================================================================
+    // TODO [Role 1]: Parse New MO2 Memory Management Parameters
+    // =========================================================================
+    // PARAMETERS TO PARSE:
+    //  - "max-overall-mem"  : Maximum physical RAM in bytes (must be power of 2).
+    //                         Store in config.maxOverallMem.
+    //  - "mem-per-frame"    : Frame and page size in bytes (must be power of 2).
+    //                         Store in config.memPerFrame.
+    //  - "min-mem-per-proc" : Minimum memory per process for scheduler-start (power of 2, >= 64).
+    //                         Store in config.minMemPerProc.
+    //  - "max-mem-per-proc" : Maximum memory per process for scheduler-start (power of 2, >= minMemPerProc).
+    //                         Store in config.maxMemPerProc.
+    //
+    // VALIDATION INSTRUCTIONS:
+    //  1. Check if the parsed value is a power of 2 using Initializer::isPowerOfTwo(value).
+    //     If false, output: "Error: <param> must be a power of 2\n" and return false.
+    //  2. Check min-mem-per-proc >= 64 (to fit the 64-byte symbol table on Page 0).
+    //  3. Check max-mem-per-proc >= min-mem-per-proc.
+    //  4. Check mem-per-frame <= max-overall-mem.
+    // =========================================================================
+    else if (key == "max-overall-mem") {
+      // TODO [Role 1]: Add power-of-2 validation
+      config.maxOverallMem = (uint32_t)value;
+    } else if (key == "mem-per-frame") {
+      // TODO [Role 1]: Add power-of-2 validation
+      config.memPerFrame = (uint32_t)value;
+    } else if (key == "min-mem-per-proc") {
+      // TODO [Role 1]: Add power-of-2 and >= 64 validation
+      config.minMemPerProc = (uint32_t)value;
+    } else if (key == "max-mem-per-proc") {
+      // TODO [Role 1]: Add power-of-2 and >= minMemPerProc validation
+      config.maxMemPerProc = (uint32_t)value;
+    }
   }
 
+  // Validate MCO1 scheduler settings
   if (config.scheduler != "fcfs" && config.scheduler != "rr") {
     std::cout << "Error: scheduler must be fcfs or rr\n";
     return false;
@@ -90,8 +132,23 @@ bool Initializer::loadConfig(const std::string &filepath) {
   if (config.maxIns < config.minIns)
     config.maxIns = config.minIns;
 
+  // =========================================================================
+  // TODO [Role 1]: Cross-Parameter Memory Bounds Validation
+  // =========================================================================
+  // - Ensure config.minMemPerProc >= 64
+  // - Ensure config.maxMemPerProc >= config.minMemPerProc
+  // - Ensure config.memPerFrame <= config.maxOverallMem
+  // =========================================================================
+  if (config.maxMemPerProc < config.minMemPerProc) {
+    config.maxMemPerProc = config.minMemPerProc;
+  }
+
   isInitialized = true;
   std::cout << "System initialized successfully with " << config.numCPU
             << " CPU(s) using " << config.scheduler << " scheduler.\n";
+  std::cout << "Memory: " << config.maxOverallMem << " bytes physical RAM, "
+            << config.memPerFrame << " bytes/frame ("
+            << (config.memPerFrame > 0 ? (config.maxOverallMem / config.memPerFrame) : 0)
+            << " total frames).\n";
   return true;
 }
