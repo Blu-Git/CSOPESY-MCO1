@@ -180,15 +180,12 @@ void Scheduler::coreWorker(int coreId) {
     }
 
     if (p == nullptr) {
-      // =====================================================================
-      // TODO [Role 3]: Track Idle CPU Ticks
-      // =====================================================================
-      // Increment idleCpuTicks when core has no process assigned:
-      // idleCpuTicks.fetch_add(1);
-      // =====================================================================
+      idleCpuTicks.fetch_add(1);
       std::this_thread::sleep_for(std::chrono::milliseconds(TICK_MS));
       continue;
     }
+
+    activeCpuTicks.fetch_add(1);
 
     // Wait 1 tick per instruction, plus delay-per-exec (outside lock)
     int delayTicks = 1 + static_cast<int>(config.delayPerExec);
@@ -198,29 +195,39 @@ void Scheduler::coreWorker(int coreId) {
     if (!running)
       break;
 
-    // =======================================================================
-    // TODO [Role 3]: Track Active CPU Ticks
-    // =======================================================================
-    // Increment activeCpuTicks when core is actively executing instructions:
-    // activeCpuTicks.fetch_add(1);
-    // =======================================================================
+    // Demand Paging & Memory Access Validation (MO2)
+    if (memManager != nullptr) {
+      int curIdx = p->counter.load();
+      int pageNum = 0; // Default: Page 0 for symbol table / standard instructions
+      bool isWrite = false;
+      bool hasTargetAddr = false;
+      uint32_t targetAddr = 0;
 
-    // =======================================================================
-    // TODO [Role 3]: Demand Paging & Page Fault Interaction (MO2)
-    // =======================================================================
-    // INSTRUCTIONS:
-    // 1. If memManager != nullptr, determine the target page needed by the
-    //    next instruction:
-    //    - If instruction is ReadCommand/WriteCommand:
-    //      targetPage = hexAddress / config.memPerFrame.
-    //    - If address is outside process virtual memory (!p->isAddressValid(addr)):
-    //      p->triggerViolation(addr);
-    //    - Otherwise (symbol table / normal instruction): targetPage = 0.
-    // 2. Restart instruction loop (per spec):
-    //    while (!memManager->accessPage(p->pid, targetPage, isWrite, currentTick)) {
-    //      sleep or yield;
-    //    }
-    // =======================================================================
+      if (curIdx < static_cast<int>(p->commands.size())) {
+        auto &cmd = p->commands[curIdx];
+        if (auto readCmd = std::dynamic_pointer_cast<ReadCommand>(cmd)) {
+          targetAddr = readCmd->getAddress();
+          pageNum = static_cast<int>(targetAddr / config.memPerFrame);
+          isWrite = false;
+          hasTargetAddr = true;
+        } else if (auto writeCmd = std::dynamic_pointer_cast<WriteCommand>(cmd)) {
+          targetAddr = writeCmd->getAddress();
+          pageNum = static_cast<int>(targetAddr / config.memPerFrame);
+          isWrite = true;
+          hasTargetAddr = true;
+        }
+      }
+
+      // If instruction references an address outside process virtual memory, trigger violation immediately
+      if (hasTargetAddr && !p->isAddressValid(targetAddr)) {
+        p->triggerViolation(targetAddr);
+      } else {
+        // Page fault handling loop: restart instruction until page is resident in physical memory
+        while (running && !memManager->accessPage(p->pid, pageNum, isWrite, cpuCycles.load())) {
+          std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+      }
+    }
 
     // Execute instruction
     p->executeNext(coreId, cpuCycles.load());
@@ -230,18 +237,13 @@ void Scheduler::coreWorker(int coreId) {
     {
       std::lock_guard<std::mutex> lock(mtx);
 
-      // =====================================================================
-      // TODO [Role 3]: Handle Memory Access Violation (MO2)
-      // =====================================================================
-      // If p->hasMemoryViolation is true:
-      //  - Mark p->state = FINISHED.
-      //  - Deallocate process frames: memManager->deallocateProcess(p->pid).
-      //  - Free core: cores[coreId] = nullptr.
-      //  - Move to finishedList and continue.
-      // =====================================================================
+      // Handle memory access violation termination
       if (p->hasMemoryViolation) {
         p->state = ProcessState::FINISHED;
         p->coreId = -1;
+        if (memManager) {
+          memManager->deallocateProcess(p->pid);
+        }
         cores[coreId] = nullptr;
         finishedList.push_back(p);
         continue;
@@ -255,6 +257,9 @@ void Scheduler::coreWorker(int coreId) {
       } else if (p->isFinished()) {
         p->state = ProcessState::FINISHED;
         p->coreId = -1;
+        if (memManager) {
+          memManager->deallocateProcess(p->pid);
+        }
         finishedList.push_back(p);
         cores[coreId] = nullptr;
       } else if (config.scheduler == "rr" &&
@@ -304,21 +309,16 @@ void Scheduler::batchLoop() {
           }
         }
 
-        // ===================================================================
-        // TODO [Role 3]: Roll Power-of-2 Memory Allocation for Batch Processes
-        // ===================================================================
-        // INSTRUCTIONS:
-        // 1. Roll random memory size in [minMemPerProc, maxMemPerProc] using:
-        //    uint32_t memSize = randomPow2Between(config.minMemPerProc, config.maxMemPerProc);
-        // 2. Pass memSize to Process::createRandomProcess(currentId, procName, minIns, maxIns, memSize).
-        // 3. Register with memory manager:
-        //    if (memManager) memManager->allocateProcess(newProc->pid, memSize);
-        // ===================================================================
-        uint32_t memSize = 64; // Fallback default until rolled by Role 3
+        // Power-of-2 memory size in [minMemPerProc, maxMemPerProc] (Role 3)
+        uint32_t memSize =
+            randomPow2Between(config.minMemPerProc, config.maxMemPerProc);
 
         auto newProc = Process::createRandomProcess(
             currentId, procName, config.minIns, config.maxIns, memSize);
         if (newProc != nullptr) {
+          if (memManager != nullptr) {
+            memManager->allocateProcess(newProc->pid, memSize);
+          }
           addProcess(newProc);
         }
       }
