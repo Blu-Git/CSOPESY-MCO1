@@ -19,7 +19,8 @@ public:
   static void printHeader();
 
   /**
-   * @brief Clears the console screen (cross-platform: "cls" on Windows, "clear" on POSIX).
+   * @brief Clears the console screen (cross-platform: "cls" on Windows, "clear"
+   * on POSIX).
    */
   static void clear();
 
@@ -30,7 +31,8 @@ public:
   static void print(const std::string &message);
 
   /**
-   * @brief Generates a formatted current timestamp string: "MM/DD/YYYY HH:MM:SSAM/PM".
+   * @brief Generates a formatted current timestamp string: "MM/DD/YYYY
+   * HH:MM:SSAM/PM".
    * @return std::string Formatted timestamp.
    */
   static std::string getTimestamp();
@@ -54,12 +56,12 @@ inline void Console::printHeader() {
 Welcome to CSOPESY Multitasking OS Emulator (MO2)!
 
 Developers:
-Carl Pauling
-Martin Tengco
-Keion Chua
-Tremayne Dela Cruz
+Chua, Keion
+Dela Cruz, Tremayne
+Perdon, Linus Carl
+Tengco, Martin
 
-Last updated: 11-11-2026
+Last updated: 11-21-2026
 ------------------------------------------------
 )";
 }

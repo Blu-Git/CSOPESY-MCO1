@@ -6,9 +6,7 @@
 Initializer::Initializer() : isInitialized(false) {}
 
 bool Initializer::isPowerOfTwo(uint32_t n) {
-  // Pre-implemented helper for Role 1:
-  // Bitwise check: a power of 2 has only a single bit set.
-  return n > 0 && (n & (n - 1)) == 0;
+  return n > 0 && (n & (n - 1)) == 0; // QUICK MATHSSS!!!! RAHHHHHH
 }
 
 std::string Initializer::cleanToken(const std::string &str) {
@@ -23,6 +21,17 @@ const SystemConfig &Initializer::getConfig() const { return config; }
 
 bool Initializer::getIsInitialized() const { return isInitialized; }
 
+// Memory parameters must be a power of 2
+static bool checkMemParam(const std::string &key, uint32_t value) {
+  if (!Initializer::isPowerOfTwo(value) || value < 64 || value > 65536) {
+    std::cout << "Error: " << key
+              << " must be a power of 2 between 64 and 65536 (got " << value
+              << ")\n";
+    return false;
+  }
+  return true;
+}
+
 bool Initializer::loadConfig(const std::string &filepath) {
   std::ifstream file(filepath);
   if (!file.is_open()) {
@@ -30,9 +39,11 @@ bool Initializer::loadConfig(const std::string &filepath) {
     return false;
   }
 
+  SystemConfig cfg = config;
+
   std::string line;
   while (std::getline(file, line)) {
-    // Strip inline comments starting with '#'
+    // Ignore anything after a '#'
     size_t commentPos = line.find('#');
     if (commentPos != std::string::npos)
       line = line.substr(0, commentPos);
@@ -46,11 +57,10 @@ bool Initializer::loadConfig(const std::string &filepath) {
     valStr = cleanToken(valStr);
 
     if (key == "scheduler") {
-      config.scheduler = valStr;
+      cfg.scheduler = valStr;
       continue;
     }
 
-    // Safely parse numeric parameters
     long long value = 0;
     try {
       value = std::stoll(valStr);
@@ -61,94 +71,72 @@ bool Initializer::loadConfig(const std::string &filepath) {
 
     if (value < 0)
       value = 0;
+    if (value > 4294967295LL)
+      value = 4294967295LL;
 
-    // =========================================================================
-    // MCO1 Parameters (Already Implemented)
-    // =========================================================================
     if (key == "num-cpu")
-      config.numCPU = (int)value;
+      cfg.numCPU = (int)value;
     else if (key == "quantum-cycles")
-      config.quantumCycles = (uint32_t)value;
+      cfg.quantumCycles = (uint32_t)value;
     else if (key == "batch-process-freq")
-      config.batchProcessFreq = (uint32_t)value;
+      cfg.batchProcessFreq = (uint32_t)value;
     else if (key == "min-ins")
-      config.minIns = (uint32_t)value;
+      cfg.minIns = (uint32_t)value;
     else if (key == "max-ins")
-      config.maxIns = (uint32_t)value;
+      cfg.maxIns = (uint32_t)value;
     else if (key == "delay-per-exec" || key == "delays-per-exec")
-      config.delayPerExec = (uint32_t)value;
-
-    // =========================================================================
-    // TODO [Role 1]: Parse New MO2 Memory Management Parameters
-    // =========================================================================
-    // PARAMETERS TO PARSE:
-    //  - "max-overall-mem"  : Maximum physical RAM in bytes (must be power of 2).
-    //                         Store in config.maxOverallMem.
-    //  - "mem-per-frame"    : Frame and page size in bytes (must be power of 2).
-    //                         Store in config.memPerFrame.
-    //  - "min-mem-per-proc" : Minimum memory per process for scheduler-start (power of 2, >= 64).
-    //                         Store in config.minMemPerProc.
-    //  - "max-mem-per-proc" : Maximum memory per process for scheduler-start (power of 2, >= minMemPerProc).
-    //                         Store in config.maxMemPerProc.
-    //
-    // VALIDATION INSTRUCTIONS:
-    //  1. Check if the parsed value is a power of 2 using Initializer::isPowerOfTwo(value).
-    //     If false, output: "Error: <param> must be a power of 2\n" and return false.
-    //  2. Check min-mem-per-proc >= 64 (to fit the 64-byte symbol table on Page 0).
-    //  3. Check max-mem-per-proc >= min-mem-per-proc.
-    //  4. Check mem-per-frame <= max-overall-mem.
-    // =========================================================================
-    else if (key == "max-overall-mem") {
-      // TODO [Role 1]: Add power-of-2 validation
-      config.maxOverallMem = (uint32_t)value;
-    } else if (key == "mem-per-frame") {
-      // TODO [Role 1]: Add power-of-2 validation
-      config.memPerFrame = (uint32_t)value;
-    } else if (key == "min-mem-per-proc") {
-      // TODO [Role 1]: Add power-of-2 and >= 64 validation
-      config.minMemPerProc = (uint32_t)value;
-    } else if (key == "max-mem-per-proc") {
-      // TODO [Role 1]: Add power-of-2 and >= minMemPerProc validation
-      config.maxMemPerProc = (uint32_t)value;
-    }
+      cfg.delayPerExec = (uint32_t)value;
+    else if (key == "max-overall-mem")
+      cfg.maxOverallMem = (uint32_t)value;
+    else if (key == "mem-per-frame")
+      cfg.memPerFrame = (uint32_t)value;
+    else if (key == "min-mem-per-proc")
+      cfg.minMemPerProc = (uint32_t)value;
+    else if (key == "max-mem-per-proc")
+      cfg.maxMemPerProc = (uint32_t)value;
   }
 
-  // Validate MCO1 scheduler settings
-  if (config.scheduler != "fcfs" && config.scheduler != "rr") {
+  if (cfg.scheduler != "fcfs" && cfg.scheduler != "rr") {
     std::cout << "Error: scheduler must be fcfs or rr\n";
     return false;
   }
 
-  if (config.numCPU < 1)
-    config.numCPU = 1;
-  if (config.numCPU > 128)
-    config.numCPU = 128;
-  if (config.quantumCycles < 1)
-    config.quantumCycles = 1;
-  if (config.batchProcessFreq < 1)
-    config.batchProcessFreq = 1;
-  if (config.minIns < 1)
-    config.minIns = 1;
-  if (config.maxIns < config.minIns)
-    config.maxIns = config.minIns;
+  if (cfg.numCPU < 1)
+    cfg.numCPU = 1;
+  if (cfg.numCPU > 128)
+    cfg.numCPU = 128;
+  if (cfg.quantumCycles < 1)
+    cfg.quantumCycles = 1;
+  if (cfg.batchProcessFreq < 1)
+    cfg.batchProcessFreq = 1;
+  if (cfg.minIns < 1)
+    cfg.minIns = 1;
+  if (cfg.maxIns < cfg.minIns)
+    cfg.maxIns = cfg.minIns;
 
-  // =========================================================================
-  // TODO [Role 1]: Cross-Parameter Memory Bounds Validation
-  // =========================================================================
-  // - Ensure config.minMemPerProc >= 64
-  // - Ensure config.maxMemPerProc >= config.minMemPerProc
-  // - Ensure config.memPerFrame <= config.maxOverallMem
-  // =========================================================================
-  if (config.maxMemPerProc < config.minMemPerProc) {
-    config.maxMemPerProc = config.minMemPerProc;
+  if (!checkMemParam("max-overall-mem", cfg.maxOverallMem) ||
+      !checkMemParam("mem-per-frame", cfg.memPerFrame) ||
+      !checkMemParam("min-mem-per-proc", cfg.minMemPerProc) ||
+      !checkMemParam("max-mem-per-proc", cfg.maxMemPerProc))
+    return false;
+
+  if (cfg.memPerFrame > cfg.maxOverallMem) {
+    std::cout << "Error: mem-per-frame cannot be larger than max-overall-mem\n";
+    return false;
+  }
+  if (cfg.minMemPerProc > cfg.maxMemPerProc) {
+    std::cout
+        << "Error: min-mem-per-proc cannot be larger than max-mem-per-proc\n";
+    return false;
   }
 
+  config = cfg;
   isInitialized = true;
   std::cout << "System initialized successfully with " << config.numCPU
             << " CPU(s) using " << config.scheduler << " scheduler.\n";
   std::cout << "Memory: " << config.maxOverallMem << " bytes physical RAM, "
             << config.memPerFrame << " bytes/frame ("
-            << (config.memPerFrame > 0 ? (config.maxOverallMem / config.memPerFrame) : 0)
+            << (config.maxOverallMem / config.memPerFrame)
             << " total frames).\n";
   return true;
 }
