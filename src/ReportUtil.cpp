@@ -87,10 +87,39 @@ void ReportUtil::printProcessSmi(Scheduler &scheduler, MemoryManager &memManager
   // =========================================================================
   (void)scheduler;
   (void)memManager;
+
+  int activeCores = scheduler.getActiveCoreCount();
+  int totalCores = scheduler.getTotalCoreCount();
+  int cpuUtil = (totalCores > 0) ? (activeCores * 100 / totalCores) : 0;
+
+  auto running = scheduler.getRunningProcesses();
+  uint64_t usedBytes = 0;
+  for (const auto &process : running) {
+    usedBytes += process->memorySize;
+  }
+
+  auto activeSizes = memManager.getActiveProcessSizes();
+  uint64_t totalBytes = 0;
+  for (const auto &s : activeSizes) {
+    totalBytes += s.second;
+  }
+
+  uint64_t usedMiB = usedBytes / 1048576;
+  uint64_t maxMiB = totalBytes / 1048576;
+  int memUtil = (totalBytes > 0) ? static_cast<int>((usedBytes * 100) / totalBytes) : 0;
+  
   std::cout << "--------------------------------------------\n";
   std::cout << "| PROCESS-SMI V01.00  Driver Version: 01.00|\n";
   std::cout << "--------------------------------------------\n";
-  std::cout << "// TODO [Role 4]: Implement process-smi display\n";
+  std::cout << "CPU-Util: " << cpuUtil << "%\n";
+  std::cout << "Memory Usage: " << usedMiB << "MiB / " << maxMiB << "MiB\n";
+  std::cout << "Memory Util: " << memUtil << "%\n";
+  std::cout << "============================================\n";
+  std::cout << "Running processes and memory usage:\n";
+  std::cout << "--------------------------------------------\n";
+  for (const auto &process : running) {
+    std::cout << process->name << "  " << formatMiB(process->memorySize) << "\n";
+  }
   std::cout << "--------------------------------------------\n";
 }
 
@@ -124,5 +153,32 @@ void ReportUtil::printVmstat(Scheduler &scheduler, MemoryManager &memManager) {
   // =========================================================================
   (void)scheduler;
   (void)memManager;
-  std::cout << "// TODO [Role 4]: Implement vmstat display\n";
+
+  uint64_t totalMemory = 0;
+  for (const auto &s : memManager.getActiveProcessSizes()) {
+    totalMemory += s.second;
+  }
+
+  uint64_t usedMemory = 0;
+  for (const auto &process : scheduler.getRunningProcesses()) {
+    usedMemory += process->memorySize;
+  }
+
+  uint64_t freeMemory = (totalMemory >= usedMemory) ? (totalMemory - usedMemory) : 0;
+
+  uint64_t idleTicks = scheduler.getIdleCpuTicks();
+  uint64_t activeTicks = scheduler.getActiveCpuTicks();
+  uint64_t totalTicks = scheduler.getTotalCpuTicks();
+
+  uint64_t numPagedIn = memManager.getPagedIn();
+  uint64_t numPagedOut = memManager.getPagedOut();
+  
+  std::cout << "Total Memory: " << totalMemory << " bytes\n";
+  std::cout << "Used Memory: " << usedMemory << " bytes\n";
+  std::cout << "Free Memory: " << freeMemory << " bytes\n\n";
+  std::cout << "Idle CPU Ticks: " << idleTicks << "\n";
+  std::cout << "Active CPU Ticks: " << activeTicks << "\n";
+  std::cout << "Total CPU Ticks: " << totalTicks << "\n\n";
+  std::cout << "Num Paged In: " << numPagedIn << "\n";
+  std::cout << "Num Paged Out: " << numPagedOut << "\n";
 }

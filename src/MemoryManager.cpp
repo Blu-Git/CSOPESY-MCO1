@@ -70,6 +70,16 @@ void MemoryManager::allocateProcess(int pid, uint32_t memSize) {
   // =========================================================================
   std::lock_guard<std::mutex> lock(mtx);
   processSizes[pid] = memSize;
+  int pages = (frameSize > 0) ? static_cast<int>((memSize + frameSize - 1) / frameSize) : 0;
+
+  auto &processPageTable = pageTables[pid];
+  processPageTable.clear();
+  for (int p = 0; p < pages; p++) {
+    PageTableEntry entry;
+    entry.frameId = -1;
+    entry.inBacking = false;
+    processPageTable[p] = entry;
+  } 
   // Template stub: initialize pageTables[pid]
 }
 
@@ -90,6 +100,15 @@ void MemoryManager::deallocateProcess(int pid) {
   //     processSizes.erase(pid);
   // =========================================================================
   std::lock_guard<std::mutex> lock(mtx);
+  for (auto &f : frames) {
+    if (f.pid == pid) {
+      f.pid = -1;
+      f.pageNum = -1;
+      f.isDirty = false;
+    }
+  }
+
+  pageTables.erase(pid);
   processSizes.erase(pid);
   // Template stub: free frames and clean page table
 }
@@ -112,12 +131,28 @@ int MemoryManager::getFreeFrame(uint64_t currentTick) {
   //  4. Return victimIndex.
   // =========================================================================
   (void)currentTick;
+
+  if (totalFrames <= 0) {
+    return -1;
+  }
+
   for (int i = 0; i < totalFrames; i++) {
     if (frames[i].pid == -1)
       return i;
   }
+
+  int victimIndex = 0;
+  uint64_t earliestLoadedAt = frames[0].loadedAt;
+  for (int i = 1; i < totalFrames; i++) {
+    if (frames[i].loadedAt < earliestLoadedAt) {
+      earliestLoadedAt = frames[i].loadedAt;
+      victimIndex = i;
+    }
+  }
+
+  evictFrame(victimIndex, currentTick);
+  return victimIndex;
   // Template stub: implement FIFO eviction
-  return 0;
 }
 
 void MemoryManager::evictFrame(int frameId, uint64_t currentTick) {
@@ -137,6 +172,31 @@ void MemoryManager::evictFrame(int frameId, uint64_t currentTick) {
   // =========================================================================
   (void)frameId;
   (void)currentTick;
+
+  if (frameId < 0 || frameId >= totalFrames) {
+    return;
+  }
+
+  int pid = frames[frameId].pid;
+  int pageNum = frames[frameId].pageNum;
+  if (pid == -1 || pageNum < 0) {
+    return;
+  }
+
+  pageOut(frameId);
+
+  auto pageTableIterator = pageTables.find(pid);
+  if (pageTableIterator != pageTables.end()) {
+    auto pageIterator = pageTableIterator->second.find(pageNum);
+    if (pageIterator != pageTableIterator->second.end()) {
+      pageIterator->second.frameId = -1;
+      pageIterator->second.inBacking = true;
+    }
+  }
+
+  frames[frameId].pid = -1;
+  frames[frameId].pageNum = -1;
+  frames[frameId].isDirty = false;
   // Template stub: implement frame eviction
 }
 
@@ -165,6 +225,44 @@ void MemoryManager::pageIn(int pid, int pageNum, int frameId, uint64_t currentTi
   (void)pageNum;
   (void)frameId;
   (void)currentTick;
+
+  if (frameId < 0 || frameId >= totalFrames) {
+    return;
+  }
+
+  numPagedIn.fetch_add(1);
+
+  bool wasInBacking = false;
+  auto ptIt = pageTables.find(pid);
+  if (ptIt != pageTables.end()) {
+    auto pageIt = ptIt->second.find(pageNum);
+    if (pageIt != ptIt->second.end()) {
+      wasInBacking = pageIt->second.inBacking;
+    }
+  }
+
+  if (wasInBacking) {
+    std::ifstream in(backingStoreFile);
+    std::string line;
+    while (std::getline(in, line)) {
+      std::istringstream iss(line);
+      int filePid = -1;
+      int filePage = -1;
+      if (iss >> filePid >> filePage && filePid == pid && filePage == pageNum) {
+        std::string word;
+        while (iss >> word) {
+        }
+      }
+    }
+  }
+
+  frames[frameId].pid = pid;
+  frames[frameId].pageNum = pageNum;
+  frames[frameId].loadedAt = currentTick;
+  frames[frameId].lastUsed = currentTick;
+  frames[frameId].isDirty = false;
+
+  pageTables[pid][pageNum].frameId = frameId;
   // Template stub: implement page in
 }
 
@@ -181,6 +279,43 @@ void MemoryManager::pageOut(int frameId) {
   //     Format per line: "<pid> <pageNum> <word0> <word1> ...\n"
   // =========================================================================
   (void)frameId;
+
+  if (frameId < 0 || frameId >= totalFrames) {
+    return;
+  }
+
+  numPagedOut.fetch_add(1);
+
+  int pid = frames[frameId].pid;
+  int pageNum = frames[frameId].pageNum;
+
+  std::vector<std::string> existingLines;
+  bool updated = false;
+
+  {
+    std::ifstream in(backingStoreFile);
+    std::string line;
+    while (std::getline(in, line)) {
+      std::istringstream iss(line);
+      int linePid = -1;
+      int linePage = -1;
+      if ((iss >> linePid >> linePage) && linePid == pid && linePage == pageNum) {
+        existingLines.push_back(std::to_string(pid) + " " + std::to_string(pageNum));
+        updated = true;
+      } else if (!line.empty()) {
+        existingLines.push_back(line);
+      }
+    }
+  }
+
+  if (!updated) {
+    existingLines.push_back(std::to_string(pid) + " " + std::to_string(pageNum));
+  }
+
+  std::ofstream out (backingStoreFile, std::ios::trunc);
+  for (const auto &l : existingLines) {
+    out << l << "\n";
+  }
   // Template stub: implement writing page to backing store
 }
 
@@ -214,6 +349,41 @@ bool MemoryManager::accessPage(int pid, int pageNum, bool isWrite, uint64_t curr
   (void)pageNum;
   (void)isWrite;
   (void)currentTick;
-  // Template stub: return true so simulation continues until implemented by Role 4
+
+  std::lock_guard<std::mutex> lock(mtx);
+
+  if (totalFrames <= 0 || pageNum < 0) {
+    return false;
+  }
+
+  auto pageTableIterator = pageTables.find(pid);
+  if (pageTableIterator == pageTables.end()) {
+    return false;
+  }
+
+  auto pageIterator = pageTableIterator->second.find(pageNum);
+  if (pageIterator == pageTableIterator->second.end()) {
+    return false;
+  }
+
+  int fId = pageIterator->second.frameId;
+  if (fId != -1) {
+    frames[fId].lastUsed = currentTick;
+    if (isWrite) {
+      frames[fId].isDirty = true;
+    }
+    return true;
+  }
+
+  fId = getFreeFrame(currentTick);
+  if (fId < 0 || fId >= totalFrames) {
+    return false;
+  }
+
+  pageIn(pid, pageNum, fId, currentTick);
+  if (isWrite) {
+    frames[fId].isDirty = true;
+  }
   return true;
+  // Template stub: return true so simulation continues until implemented by Role 4
 }
