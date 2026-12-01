@@ -58,7 +58,7 @@ public:
   int pageCount = 1;            // memorySize / memPerFrame
 
   // Access Violation Diagnostics
-  bool hasMemoryViolation = false;
+  std::atomic<bool> hasMemoryViolation{false}; // set last in triggerViolation()
   std::string violationTime = "";    // Timestamp "HH:MM:SS" when violation occurred
   uint32_t violationAddress = 0;     // Out-of-bounds address accessed
 
