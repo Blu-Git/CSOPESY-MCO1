@@ -25,6 +25,23 @@ static std::string randomVar(std::mt19937 &rng) {
   return VAR_POOL[randRange(rng, 0, VAR_POOL_SIZE - 1)];
 }
 
+// Random 2-byte aligned address within [0, memSize - 1].
+static uint32_t randomAddress(std::mt19937 &rng, uint32_t memSize) {
+  uint32_t words = memSize / 2;
+  if (words == 0)
+    return 0;
+  return randRange(rng, 0, words - 1) * 2;
+}
+
+// Helper to extract "HH:MM:SS" from Console::getTimestamp() ("MM/DD/YYYY HH:MM:SSAM/PM") (MO2)
+static std::string makeClockTime() {
+  std::string full = Console::getTimestamp();
+  size_t space = full.find(' ');
+  if (space == std::string::npos || full.size() < space + 9)
+    return full;
+  return full.substr(space + 1, 8);
+}
+
 // Process Constructor & Pre-Implemented Methods
 Process::Process(int pid, std::string name, uint32_t memorySize)
     : pid(pid), name(std::move(name)), createdAt(Console::getTimestamp()),
@@ -38,7 +55,9 @@ Process::Process(int pid, std::string name, uint32_t memorySize)
 uint16_t Process::getVariable(const std::string &varName) {
   auto it = memory.find(varName);
   if (it == memory.end()) {
-    memory[varName] = 0;
+    // Undeclared variables read as 0 and are declared on first use,
+    // subject to the 32-variable limit in setVariable().
+    setVariable(varName, 0);
     return 0;
   }
   return it->second;
@@ -46,81 +65,81 @@ uint16_t Process::getVariable(const std::string &varName) {
 
 void Process::setVariable(const std::string &varName, uint32_t value) {
   // =========================================================================
-  // TODO [Role 2]: Enforce 64-Byte Symbol Table Segment Limit
+  // Enforce 64-Byte Symbol Table Segment Limit
   // =========================================================================
-  // INSTRUCTIONS:
   // 1. Clamp value between [0, 65535] (uint16_t range).
-  // 2. If varName already exists in the symbol table (memory map):
-  //    - Update its value without counting as a new variable.
-  // 3. If varName is a NEW variable:
-  //    - Check if memory.size() >= MAX_SYMBOL_TABLE_VARS (32 variables).
-  //    - If limit is reached: silently ignore this declaration per specification.
-  //    - Otherwise: insert varName into memory map with the clamped value.
+  // 2. Existing variable: update its value (does not count as a new variable).
+  // 3. New variable: silently ignored once 32 variables are declared.
   // =========================================================================
   uint16_t clamped = static_cast<uint16_t>(std::min<uint32_t>(value, 65535));
-  if (memory.count(varName)) {
-    memory[varName] = clamped;
-  } else {
-    // TODO [Role 2]: Check memory.size() < MAX_SYMBOL_TABLE_VARS before inserting
-    memory[varName] = clamped;
+
+  auto it = memory.find(varName);
+  if (it != memory.end()) {
+    it->second = clamped;
+    return;
   }
+
+  if (memory.size() >= MAX_SYMBOL_TABLE_VARS)
+    return;
+
+  memory[varName] = clamped;
 }
 
 bool Process::isAddressValid(uint32_t address) const {
-  // Pre-implemented helper for Role 2: check if address is within process memory space
+  // Check if address is within process memory space [0, memorySize - 1]
   return address < memorySize;
 }
 
 void Process::triggerViolation(uint32_t address) {
-  // Pre-implemented helper for Role 2: records violation details and terminates process
-  hasMemoryViolation = true;
+  // Records violation details and terminates the process.
+  // Other threads (screen -r, process-smi) check hasMemoryViolation first, so it
+  // is set only after the address and time are complete, and state goes last so
+  // the process never looks finished without the violation flag.
   violationAddress = address;
-
-  violationTime = Console::getTimestamp();
-  state = ProcessState::FINISHED;
+  violationTime = makeClockTime();
 
   std::ostringstream ss;
-  ss << "MEMORY ACCESS VIOLATION at address 0x" << std::hex << address
-     << " occurred at " << violationTime;
+  ss << "MEMORY ACCESS VIOLATION at address 0x" << std::uppercase << std::hex
+     << address << " occurred at " << violationTime;
   addLog(ss.str());
+
+  hasMemoryViolation = true;
+  state = ProcessState::FINISHED;
 }
 
 uint16_t Process::readMemory(uint32_t address) {
   // =========================================================================
-  // TODO [Role 2]: Virtual Memory Read Operation
+  // Virtual Memory Read Operation
   // =========================================================================
-  // INSTRUCTIONS:
-  // 1. Verify if address is valid using isAddressValid(address).
-  //    If invalid: call triggerViolation(address) and return 0.
-  // 2. Calculate the uint16 word index: wordIndex = address / 2.
-  // 3. If wordIndex >= dataMemory.size(), return 0.
-  // 4. Return dataMemory[wordIndex].
+  // Out of bounds: trigger a violation and return 0.
+  // Uninitialized words read as 0 (dataMemory is zero-filled).
   // =========================================================================
   if (!isAddressValid(address)) {
     triggerViolation(address);
     return 0;
   }
-  // Template stub: implement reading from dataMemory
-  return 0;
+
+  size_t wordIndex = address / 2;
+  if (wordIndex >= dataMemory.size())
+    return 0;
+  return dataMemory[wordIndex];
 }
 
 bool Process::writeMemory(uint32_t address, uint16_t value) {
   // =========================================================================
-  // TODO [Role 2]: Virtual Memory Write Operation
+  // Virtual Memory Write Operation
   // =========================================================================
-  // INSTRUCTIONS:
-  // 1. Verify if address is valid using isAddressValid(address).
-  //    If invalid: call triggerViolation(address) and return false.
-  // 2. Calculate the uint16 word index: wordIndex = address / 2.
-  // 3. If wordIndex >= dataMemory.size(): resize dataMemory appropriately.
-  // 4. Store value at dataMemory[wordIndex] and return true.
+  // Out of bounds: trigger a violation and return false.
   // =========================================================================
-  (void)value;
   if (!isAddressValid(address)) {
     triggerViolation(address);
     return false;
   }
-  // Template stub: implement writing to dataMemory
+
+  size_t wordIndex = address / 2;
+  if (wordIndex >= dataMemory.size())
+    dataMemory.resize(wordIndex + 1, 0);
+  dataMemory[wordIndex] = value;
   return true;
 }
 
@@ -143,11 +162,11 @@ bool Process::isFinished() const {
   return state == ProcessState::FINISHED || counter.load() >= static_cast<int>(commands.size());
 }
 
-// generateBlock(out, rng, procName, budget, depth)
+// generateBlock(out, rng, procName, memSize, budget, depth)
 // Appends EXACTLY 'budget' flat instructions to 'out'.
 static void generateBlock(CommandList &out, std::mt19937 &rng,
-                          const std::string &procName, uint32_t budget,
-                          int depth) {
+                          const std::string &procName, uint32_t memSize,
+                          uint32_t budget, int depth) {
   while (budget > 0) {
     uint32_t roll = randRange(rng, 0, 99);
     bool canLoop = depth < MAX_FOR_DEPTH && budget >= 2;
@@ -157,7 +176,7 @@ static void generateBlock(CommandList &out, std::mt19937 &rng,
       uint32_t bodyBudget = randRange(rng, 1, budget / repeats);
 
       CommandList body;
-      generateBlock(body, rng, procName, bodyBudget, depth + 1);
+      generateBlock(body, rng, procName, memSize, bodyBudget, depth + 1);
 
       for (uint32_t r = 0; r < repeats; r++)
         out.insert(out.end(), body.begin(), body.end());
@@ -180,6 +199,22 @@ static void generateBlock(CommandList &out, std::mt19937 &rng,
       out.push_back(std::make_shared<DeclareCommand>(
           randomVar(rng), (uint16_t)randRange(rng, 0, 100)));
       budget--;
+    } else if (roll >= 40 && roll < 55) {
+      // WRITE <address> <variable or literal>
+      uint32_t address = randomAddress(rng, memSize);
+      if (randRange(rng, 0, 1) == 0) {
+        out.push_back(std::make_shared<WriteCommand>(address, randomVar(rng),
+                                                     true));
+      } else {
+        out.push_back(std::make_shared<WriteCommand>(
+            address, "", false, (uint16_t)randRange(rng, 0, 100)));
+      }
+      budget--;
+    } else if (roll >= 25 && roll < 40) {
+      // READ <variable> <address>
+      out.push_back(std::make_shared<ReadCommand>(
+          randomVar(rng), randomAddress(rng, memSize)));
+      budget--;
     } else {
       out.push_back(
           std::make_shared<PrintCommand>("Hello world from " + procName + "!"));
@@ -196,6 +231,12 @@ void Process::executeNext(int coreId, uint64_t currentTick) {
   int pc = counter.load();
   if (pc < static_cast<int>(commands.size())) {
     commands[pc]->execute(this, coreId, currentTick);
+
+    // A faulting instruction ends the process (state is already FINISHED);
+    // the counter stays on the instruction that caused it.
+    if (hasMemoryViolation)
+      return;
+
     counter.fetch_add(1);
   }
 
@@ -210,21 +251,18 @@ std::shared_ptr<Process> Process::createRandomProcess(int pid,
                                                       uint32_t maxIns,
                                                       uint32_t memSize) {
   // =========================================================================
-  // TODO [Role 2]: Generate Synthetic Process with Memory Instructions
+  // Generate Synthetic Process with Memory Instructions
   // =========================================================================
-  // INSTRUCTIONS:
-  // 1. Instantiate Process object with pid, name, and memSize.
-  // 2. Randomly select total instruction count in [minIns, maxIns].
-  // 3. Populate proc->commands with a random mix:
-  //    - MCO1 instructions: PRINT, DECLARE, ADD, SUBTRACT, SLEEP, FOR (via generateBlock)
-  //    - MO2 instructions: READ and WRITE with random 2-byte aligned addresses
-  //      within [0, memSize - 1].
-  // 4. Return the populated process shared_ptr.
+  // Mix of PRINT, DECLARE, ADD, SUBTRACT, SLEEP, FOR (unrolled), READ and
+  // WRITE. READ/WRITE use random 2-byte aligned addresses in [0, memSize - 1],
+  // so generated processes never trigger a violation. Never returns nullptr.
   // =========================================================================
   if (minIns < 1)
     minIns = 1;
   if (maxIns < minIns)
     maxIns = minIns;
+  if (memSize < 64)
+    memSize = 64;
 
   std::string procName = name.empty() ? "p" + std::to_string(pid) : name;
   auto proc = std::make_shared<Process>(pid, procName, memSize);
@@ -232,10 +270,8 @@ std::shared_ptr<Process> Process::createRandomProcess(int pid,
   std::mt19937 rng(std::random_device{}() ^ (uint32_t)pid);
   uint32_t totalIns = randRange(rng, minIns, maxIns);
 
-  // MCO1 random instruction block generation
-  generateBlock(proc->commands, rng, procName, totalIns, 0);
-
-  // TODO [Role 2]: Append or interleave random ReadCommand and WriteCommand instances
+  // Random instruction block generation (MCO1 + MO2 READ/WRITE)
+  generateBlock(proc->commands, rng, procName, memSize, totalIns, 0);
 
   return proc;
 }
