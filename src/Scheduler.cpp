@@ -271,6 +271,16 @@ void Scheduler::coreWorker(int coreId) {
         readyQueue.push_back(p);
         cores[coreId] = nullptr;
       }
+
+      // Refill the freed core now instead of waiting for the next tick
+      if (cores[coreId] == nullptr && !readyQueue.empty()) {
+        auto next = readyQueue.front();
+        readyQueue.pop_front();
+        next->coreId = coreId;
+        next->state = ProcessState::RUNNING;
+        next->quantumUsed = 0;
+        cores[coreId] = next;
+      }
     }
   }
 }
