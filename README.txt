@@ -1,4 +1,4 @@
-CSOPESY MCO1 - OS Emulator / Process Scheduler
+CSOPESY MCO2 - Multi-tasking OS
 ===============================================
 Group Members:
   Chua, Keion
@@ -7,7 +7,7 @@ Group Members:
   Tengco, Martin
 
 Section: S04
-Submission Date: November 4, 2026
+Submission Date: December 2, 2026
 
 ----------------------------------------------
 HOW TO BUILD
@@ -55,3 +55,7 @@ CONFIGURATION FILE
     min-ins           <uint32>
     max-ins           <uint32>
     delay-per-exec    <uint32>
+    max-overall-mem   <uint32>
+    mem-per-frame     <uint32>
+    min-mem-per-proc  <uint32>
+    max-mem-per-proc  <uint32>
