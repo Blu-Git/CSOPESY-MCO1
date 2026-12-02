@@ -5,6 +5,10 @@
 
 Initializer::Initializer() : isInitialized(false) {}
 
+bool Initializer::isPowerOfTwo(uint32_t n) {
+  return n > 0 && (n & (n - 1)) == 0; // QUICK MATHSSS!!!! RAHHHHHH
+}
+
 std::string Initializer::cleanToken(const std::string &str) {
   std::string s = str;
   if (s.size() >= 2 && s.front() == '"' && s.back() == '"') {
@@ -17,12 +21,25 @@ const SystemConfig &Initializer::getConfig() const { return config; }
 
 bool Initializer::getIsInitialized() const { return isInitialized; }
 
+// Memory parameters must be a power of 2
+static bool checkMemParam(const std::string &key, uint32_t value) {
+  if (!Initializer::isPowerOfTwo(value) || value < 64 || value > 65536) {
+    std::cout << "Error: " << key
+              << " must be a power of 2 between 64 and 65536 (got " << value
+              << ")\n";
+    return false;
+  }
+  return true;
+}
+
 bool Initializer::loadConfig(const std::string &filepath) {
   std::ifstream file(filepath);
   if (!file.is_open()) {
     std::cout << "Error: could not open " << filepath << "\n";
     return false;
   }
+
+  SystemConfig cfg = config;
 
   std::string line;
   while (std::getline(file, line)) {
@@ -40,11 +57,10 @@ bool Initializer::loadConfig(const std::string &filepath) {
     valStr = cleanToken(valStr);
 
     if (key == "scheduler") {
-      config.scheduler = valStr;
+      cfg.scheduler = valStr;
       continue;
     }
 
-    // stoll handles big numbers like 4294967296 for windows
     long long value = 0;
     try {
       value = std::stoll(valStr);
@@ -59,39 +75,68 @@ bool Initializer::loadConfig(const std::string &filepath) {
       value = 4294967295LL;
 
     if (key == "num-cpu")
-      config.numCPU = (int)value;
+      cfg.numCPU = (int)value;
     else if (key == "quantum-cycles")
-      config.quantumCycles = (uint32_t)value;
+      cfg.quantumCycles = (uint32_t)value;
     else if (key == "batch-process-freq")
-      config.batchProcessFreq = (uint32_t)value;
+      cfg.batchProcessFreq = (uint32_t)value;
     else if (key == "min-ins")
-      config.minIns = (uint32_t)value;
+      cfg.minIns = (uint32_t)value;
     else if (key == "max-ins")
-      config.maxIns = (uint32_t)value;
+      cfg.maxIns = (uint32_t)value;
     else if (key == "delay-per-exec" || key == "delays-per-exec")
-      config.delayPerExec = (uint32_t)value;
+      cfg.delayPerExec = (uint32_t)value;
+    else if (key == "max-overall-mem")
+      cfg.maxOverallMem = (uint32_t)value;
+    else if (key == "mem-per-frame")
+      cfg.memPerFrame = (uint32_t)value;
+    else if (key == "min-mem-per-proc")
+      cfg.minMemPerProc = (uint32_t)value;
+    else if (key == "max-mem-per-proc")
+      cfg.maxMemPerProc = (uint32_t)value;
   }
 
-  if (config.scheduler != "fcfs" && config.scheduler != "rr") {
+  if (cfg.scheduler != "fcfs" && cfg.scheduler != "rr") {
     std::cout << "Error: scheduler must be fcfs or rr\n";
     return false;
   }
 
-  if (config.numCPU < 1)
-    config.numCPU = 1;
-  if (config.numCPU > 128)
-    config.numCPU = 128;
-  if (config.quantumCycles < 1)
-    config.quantumCycles = 1;
-  if (config.batchProcessFreq < 1)
-    config.batchProcessFreq = 1;
-  if (config.minIns < 1)
-    config.minIns = 1;
-  if (config.maxIns < config.minIns)
-    config.maxIns = config.minIns;
+  if (cfg.numCPU < 1)
+    cfg.numCPU = 1;
+  if (cfg.numCPU > 128)
+    cfg.numCPU = 128;
+  if (cfg.quantumCycles < 1)
+    cfg.quantumCycles = 1;
+  if (cfg.batchProcessFreq < 1)
+    cfg.batchProcessFreq = 1;
+  if (cfg.minIns < 1)
+    cfg.minIns = 1;
+  if (cfg.maxIns < cfg.minIns)
+    cfg.maxIns = cfg.minIns;
 
+  if (!checkMemParam("max-overall-mem", cfg.maxOverallMem) ||
+      !checkMemParam("mem-per-frame", cfg.memPerFrame) ||
+      !checkMemParam("min-mem-per-proc", cfg.minMemPerProc) ||
+      !checkMemParam("max-mem-per-proc", cfg.maxMemPerProc))
+    return false;
+
+  if (cfg.memPerFrame > cfg.maxOverallMem) {
+    std::cout << "Error: mem-per-frame cannot be larger than max-overall-mem\n";
+    return false;
+  }
+  if (cfg.minMemPerProc > cfg.maxMemPerProc) {
+    std::cout
+        << "Error: min-mem-per-proc cannot be larger than max-mem-per-proc\n";
+    return false;
+  }
+
+  config = cfg;
   isInitialized = true;
   std::cout << "System initialized successfully with " << config.numCPU
             << " CPU(s) using " << config.scheduler << " scheduler.\n";
+  std::cout << "Memory: " << config.maxOverallMem << " bytes physical RAM, "
+            << config.memPerFrame << " bytes/frame ("
+            << (config.maxOverallMem / config.memPerFrame)
+            << " total frames).\n";
   return true;
 }

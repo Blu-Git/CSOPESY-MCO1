@@ -1,11 +1,29 @@
 #include "Scheduler.h"
+#include "MemoryManager.h"
 #include <chrono>
 #include <iomanip>
 #include <iostream>
+#include <random>
 #include <sstream>
 
-Scheduler::Scheduler(const SystemConfig &config)
-    : config(config), cores(config.numCPU, nullptr) {}
+uint32_t Scheduler::randomPow2Between(uint32_t lo, uint32_t hi) {
+  // Pre-implemented helper for Role 3:
+  // Selects a random power-of-2 between [lo, hi] inclusive.
+  if (lo >= hi)
+    return lo;
+  std::vector<uint32_t> candidates;
+  for (uint64_t v = lo; v <= hi; v <<= 1) {
+    candidates.push_back(static_cast<uint32_t>(v));
+  }
+  if (candidates.empty())
+    return lo;
+  static std::mt19937 rng(std::random_device{}());
+  std::uniform_int_distribution<size_t> dist(0, candidates.size() - 1);
+  return candidates[dist(rng)];
+}
+
+Scheduler::Scheduler(const SystemConfig &config, MemoryManager *memManager)
+    : config(config), memManager(memManager), cores(config.numCPU, nullptr) {}
 
 Scheduler::~Scheduler() { stop(); }
 
@@ -117,6 +135,7 @@ std::vector<std::shared_ptr<Process>> Scheduler::getRunningProcesses() {
 }
 
 void Scheduler::schedulerLoop() {
+  // MCO1 Core Scheduling Loop
   while (running) {
     {
       std::lock_guard<std::mutex> lock(mtx);
@@ -135,7 +154,7 @@ void Scheduler::schedulerLoop() {
         }
       }
 
-      // 2. Dispatch ready processes to idle cores (across ALL numCPU cores)
+      // 2. Dispatch ready processes to idle cores across all numCPU cores
       for (int i = 0; i < config.numCPU; i++) {
         if (cores[i] == nullptr && !readyQueue.empty()) {
           auto p = readyQueue.front();
@@ -161,17 +180,54 @@ void Scheduler::coreWorker(int coreId) {
     }
 
     if (p == nullptr) {
+      idleCpuTicks.fetch_add(1);
       std::this_thread::sleep_for(std::chrono::milliseconds(TICK_MS));
       continue;
     }
 
-    // One instruction every EXEC_MS, plus delay-per-exec ticks (outside lock)
-    long long waitMs =
-        EXEC_MS + static_cast<long long>(config.delayPerExec) * TICK_MS;
-    std::this_thread::sleep_for(std::chrono::milliseconds(waitMs));
+    activeCpuTicks.fetch_add(1);
+
+    // Wait 1 tick per instruction, plus delay-per-exec (outside lock)
+    int delayTicks = 1 + static_cast<int>(config.delayPerExec);
+    std::this_thread::sleep_for(
+        std::chrono::milliseconds(delayTicks * TICK_MS));
 
     if (!running)
       break;
+
+    // Demand Paging & Memory Access Validation (MO2)
+    if (memManager != nullptr) {
+      int curIdx = p->counter.load();
+      int pageNum = 0; // Default: Page 0 for symbol table / standard instructions
+      bool isWrite = false;
+      bool hasTargetAddr = false;
+      uint32_t targetAddr = 0;
+
+      if (curIdx < static_cast<int>(p->commands.size())) {
+        auto &cmd = p->commands[curIdx];
+        if (auto readCmd = std::dynamic_pointer_cast<ReadCommand>(cmd)) {
+          targetAddr = readCmd->getAddress();
+          pageNum = static_cast<int>(targetAddr / config.memPerFrame);
+          isWrite = false;
+          hasTargetAddr = true;
+        } else if (auto writeCmd = std::dynamic_pointer_cast<WriteCommand>(cmd)) {
+          targetAddr = writeCmd->getAddress();
+          pageNum = static_cast<int>(targetAddr / config.memPerFrame);
+          isWrite = true;
+          hasTargetAddr = true;
+        }
+      }
+
+      // If instruction references an address outside process virtual memory, trigger violation immediately
+      if (hasTargetAddr && !p->isAddressValid(targetAddr)) {
+        p->triggerViolation(targetAddr);
+      } else {
+        // Page fault handling loop: restart instruction until page is resident in physical memory
+        while (running && !memManager->accessPage(p->pid, pageNum, isWrite, cpuCycles.load())) {
+          std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+      }
+    }
 
     // Execute instruction
     p->executeNext(coreId, cpuCycles.load());
@@ -180,12 +236,30 @@ void Scheduler::coreWorker(int coreId) {
     // Process state transition under lock
     {
       std::lock_guard<std::mutex> lock(mtx);
+
+      // Handle memory access violation termination
+      if (p->hasMemoryViolation) {
+        p->state = ProcessState::FINISHED;
+        p->coreId = -1;
+        if (memManager) {
+          memManager->deallocateProcess(p->pid);
+        }
+        cores[coreId] = nullptr;
+        finishedList.push_back(p);
+        continue;
+      }
+
       if (p->state == ProcessState::WAITING) {
         // Relinquished CPU core due to SLEEP instruction
+        p->coreId = -1;
         waitingQueue.push_back(p);
         cores[coreId] = nullptr;
       } else if (p->isFinished()) {
         p->state = ProcessState::FINISHED;
+        p->coreId = -1;
+        if (memManager) {
+          memManager->deallocateProcess(p->pid);
+        }
         finishedList.push_back(p);
         cores[coreId] = nullptr;
       } else if (config.scheduler == "rr" &&
@@ -245,9 +319,16 @@ void Scheduler::batchLoop() {
           }
         }
 
+        // Power-of-2 memory size in [minMemPerProc, maxMemPerProc] (Role 3)
+        uint32_t memSize =
+            randomPow2Between(config.minMemPerProc, config.maxMemPerProc);
+
         auto newProc = Process::createRandomProcess(
-            currentId, procName, config.minIns, config.maxIns);
+            currentId, procName, config.minIns, config.maxIns, memSize);
         if (newProc != nullptr) {
+          if (memManager != nullptr) {
+            memManager->allocateProcess(newProc->pid, memSize);
+          }
           addProcess(newProc);
         }
       }

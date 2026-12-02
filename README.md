@@ -1,4 +1,4 @@
-# CSOPESY MCO1 - OS Emulator / Process Scheduler
+# CSOPESY MCO2 - Multi-tasking OS
 
 ## Group Members
 
@@ -8,7 +8,7 @@
 - Tengco, Martin
 
 **Section:** S04
-**Submission Date:** November 5, 2026
+**Submission Date:** December 2, 2026
 
 ## How to Build
 
@@ -64,3 +64,7 @@ g++ -std=c++17 -Wall -Wextra -O2 -Isrc \
 | `min-ins`            | `uint32`   |                    |
 | `max-ins`            | `uint32`   |                    |
 | `delay-per-exec`     | `uint32`   |                    |
+| `max-overall-mem`    | `uint32`   |                    |
+| `mem-per-frame`      | `uint32`   |                    |
+| `min-mem-per-proc`   | `uint32`   |                    |
+| `max-mem-per-proc`   | `uint32`   |                    |
